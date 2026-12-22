@@ -1,0 +1,45 @@
+/* Estilos exclusivos da página Área do Colaborador. */
+/* Cartão principal e conteúdo da Área do Colaborador. */
+.app {
+    position: relative;
+    z-index: 2;
+    max-width: 920px;
+    margin: auto;
+    margin-top: 50px;
+    margin-bottom: 50px;
+    padding: 45px 45px;
+    text-align: center;
+    border: 1px solid rgba(0, 0, 0, 1);
+    border-radius: 28px;
+    background: rgba(255, 255, 255, .045);
+    backdrop-filter: blur(12px);
+    padding: 32px 20px;
+    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+}
+
+.app p {
+    max-width: 630px;
+    margin: 0 auto 24px;
+    color: #afb1b5;
+    font-size: .92rem
+}
+
+
+div.app-titulo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+}
+img.app-icon {
+    width: 48px;
+    height: 48px;
+    margin-right: 12px;
+}
+.app h3 {
+    font-family: Manrope;
+    font-size: 1.55rem;    
+    margin-bottom: 8px;
+    text-align: left;
+
+}

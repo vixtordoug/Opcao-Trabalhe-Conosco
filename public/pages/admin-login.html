@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!-- Tela de autenticação do painel administrativo; o formulário envia as credenciais para a API de sessão. -->
+
+<html lang="pt-BR">
+
+<!-- Metadados, título e folhas de estilo da página. -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Acesso administrativo | Grupo Opção</title>
+    <link rel="stylesheet" href="/css/admin.css">
+    <script src="/js/admin-login.js" defer></script>
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/feedback.css">
+</head>
+
+<!-- Conteúdo visual e interativo apresentado ao usuário. -->
+<body>
+    <main class="login-page">
+        <form class="login-card" id="login-form">
+            <a class="brand" href="/" aria-label="Voltar ao site Grupo Opção">Grupo Opção</a>
+            <p class="eyebrow">Área restrita</p>
+            <h1>Acessar candidaturas</h1>
+            <p class="intro">Entre com suas credenciais administrativas ou com o CPF e a senha cadastrados.</p>
+
+            <label for="username">Usuário ou CPF</label>
+            <input id="username" name="username" type="text" autocomplete="username" maxlength="100"
+                value="admin" required>
+
+            <label for="password">Senha</label>
+            <input id="password" name="password" type="password" autocomplete="current-password"
+                maxlength="1024" required>
+
+            <button type="submit">Entrar</button>
+            <a class="back-link" href="/">Voltar ao site</a>
+        </form>
+    </main>
+    <script src="/js/feedback.js" defer></script>
+</body>
+
+</html>

@@ -1,0 +1,13 @@
+node_modules/
+private-data/
+# Banco SQLite e arquivos auxiliares WAL/SHM
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+coverage/

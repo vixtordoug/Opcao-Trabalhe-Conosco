@@ -1,0 +1,114 @@
+/* Estilos exclusivos do formulário público de recrutamento. */
+ .container-form {
+     background: rgba(255, 255, 255, 0.5);
+     border: 1px solid rgba(32, 33, 36, 1);
+     border-radius: 18px;
+     width: min(1180px, calc(100% - 48px));
+     margin: auto;
+     width: 100%;
+     max-width: 1180px;
+     margin: auto;
+     padding: 24px;
+     width: min(100% - 30px, 1180px);
+     align-items: center;
+     justify-content: center;
+     margin-bottom: 67.750px;
+ }
+
+ div.formulario {
+     background: rgba(255, 255, 255);
+     box-shadow: 0 8px 22px rgba(123, 16, 36, .18);
+     border-radius: 18px;
+     width: 100%;
+     padding: 24px;
+     margin-bottom: 10px;
+ }
+
+ .campos-formulário {
+     display: grid;
+     background: rgba(255, 255, 255);
+     grid-template-columns: minmax(0, 1fr);
+     gap: 12px;
+     margin-top: 15px;
+     border-radius: 18px;
+     box-shadow: 0 8px 22px rgba(123, 16, 36, .18);
+     min-width: 0;
+     gap: 10px;
+     margin-top: 24px;
+     padding: 18px 16px;
+ }
+
+ .formulario>* {
+     min-width: 0;
+     max-width: 100%;
+ }
+
+ .campos-formulário>* {
+     min-width: 0;
+     max-width: 100%;
+ }
+
+ /* Campos de texto, seleção e área de resposta do formulário. */
+ .campos-formulário input:not([type="checkbox"]),
+ .campos-formulário select,
+ .campos-formulário textarea {
+     width: 100%;
+     font-size: 16px;
+ }
+
+ .campos-formulário input[type="file"] {
+     padding: 8px;
+     font-size: .8rem;
+ }
+
+ .campos-formulário input[type="file"]::file-selector-button {
+     max-width: 100%;
+     padding: 8px 10px;
+     font-size: .8rem;
+ }
+
+ div#questionario-candidatura label.question-choice input{
+    height: 15px;
+    width: 15px;
+ }
+
+ div.envio-curriculo {
+     background: rgba(255, 255, 255);
+     box-shadow: 0 8px 22px rgba(123, 16, 36, .18);
+     border-radius: 18px;
+     width: 100%;
+     padding: 24px;
+     display: flex;
+     flex-direction: column;
+     gap: 10px;
+     margin-bottom: 10px;
+ }
+ div.envio-curriculo > * {
+    width: 100%;
+}
+
+/* Questionário dinâmico: separa perguntas e alternativas para facilitar a leitura no celular. */
+.candidate-question { display: grid; gap: 10px; margin: 18px 0; }
+.question-choice-list { display: grid; gap: 9px; }
+.question-choice { display: flex; align-items: flex-start; gap: 9px; font-weight: 400; }
+.question-choice input { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 2px; accent-color: #a81732; }
+.campos-formulário select:disabled { color: #555; background: #f0efed; border-color: #c9c5c0; cursor: not-allowed; opacity: 1; }
+
+
+/* Descrição da vaga selecionada no formulário público. */
+.vaga-descricao {
+    margin: -4px 0 12px;
+    padding: 12px 14px;
+    border-left: 3px solid #a81732;
+    border-radius: 0 8px 8px 0;
+    background: #f7f4f2;
+    color: #45413f;
+    font-size: .94rem;
+    line-height: 1.55;
+    white-space: pre-line;
+}
+.vaga-descricao[hidden] {
+    display: none;
+}
+
+.question-choice-letter { min-width: 20px; color: #70747c; font-weight: 700; }

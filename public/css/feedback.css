@@ -1,0 +1,59 @@
+/* Componente único de feedback utilizado em todas as páginas do sistema. */
+.app-toast {
+    position: fixed;
+    z-index: 9999;
+    top: var(--toast-top, 84px);
+    left: 50%;
+    width: max-content;
+    max-width: min(560px, calc(100vw - 32px));
+    padding: 13px 20px;
+    border: 1px solid transparent;
+    border-radius: 13px;
+    box-shadow: 0 10px 30px rgba(32, 33, 36, .16);
+    font: 600 .94rem/1.45 "DM Sans", Arial, sans-serif;
+    text-align: center;
+    overflow-wrap: anywhere;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 12px);
+    transition: opacity .24s ease, transform .24s ease;
+}
+
+.app-toast[hidden] {
+    display: none;
+}
+
+.app-toast.success {
+    color: #17633a;
+    background: #e8f6ed;
+    border-color: #b9e4c8;
+}
+
+.app-toast.error {
+    color: #982b35;
+    background: #fff0f0;
+    border-color: #f0c2c5;
+}
+
+.app-toast.is-visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.app-toast.is-hiding {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+}
+
+@media (max-width: 600px) {
+    .app-toast {
+        width: max-content;
+        max-width: calc(100vw - 24px);
+        padding: 11px 15px;
+        font-size: .88rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-toast { transition: none; }
+}

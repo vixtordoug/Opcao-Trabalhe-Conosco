@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<!-- Painel administrativo de recrutamento: Dashboard, vagas, candidaturas, entrevistas e gerenciamento de usuários. -->
+
+<html lang="pt-BR">
+<!-- Metadados, título e folhas de estilo da página. -->
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Painel de Recrutamento | Grupo Opção</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/design-system.css">
+  <link rel="stylesheet" href="/css/admin-recrutamento.css">
+  <link rel="stylesheet" href="/css/feedback.css">
+</head>
+<!-- Conteúdo visual e interativo apresentado ao usuário. -->
+
+<body>
+  <header class="topo">
+    <div class="container barra">
+      <a class="marca" href="/"><span class="marca-logo"><img src="/assets/images/visual-inline-01.png"
+            alt="Logo Grupo Opção"></span><span class="marca-texto">Grupo Opção<span>Supermercados</span></span></a>
+      <div class="header-actions">
+        <nav class="menu admin-menu" aria-label="Navegação administrativa">
+          <a href="#inicio" data-section="inicio" class="active">Início</a><a href="#vagas" data-section="vagas">Gestão
+            de Vagas</a><a href="#candidaturas" data-section="candidaturas">Candidaturas</a><a href="#entrevistas"
+            data-section="entrevistas">Entrevistas</a><a href="#configuracao" data-section="configuracao"
+            id="config-link">Configuração</a>
+        </nav><span id="admin-username"></span><button id="logout-button" class="button-secondary"
+          type="button">Sair</button>
+      </div>
+    </div>
+  </header>
+  <main class="admin-page recruitment-page">
+    <section class="page-heading">
+      <h1 id="page-title">Visão geral</h1>
+      <p id="page-subtitle">Acompanhe vagas, candidaturas e entrevistas em um só lugar.</p>
+    </section>
+
+    <section class="admin-section active" id="section-inicio">
+      <div class="section-title">
+        <button class="button-secondary" id="refresh-dashboard" type="button">Atualizar dados</button>
+      </div>
+      <h3 class="group-heading">Gestão de Vagas</h3>
+      <div class="metric-grid three" id="metrics-vagas"></div>
+      <h3 class="group-heading">Candidaturas</h3>
+      <div class="metric-grid five" id="metrics-candidaturas"></div>
+      <div class="dashboard-bottom">
+        <section class="panel calendar-panel">
+          <div class="calendar-heading">
+            <div>
+              <h3>Calendário de entrevistas</h3>
+              <p>Selecione um dia para filtrar as entrevistas.</p>
+            </div>
+            <div class="calendar-controls"><button class="button-secondary" id="calendar-prev" aria-label="Mês anterior"
+                type="button">‹</button><strong id="calendar-month"></strong><button class="button-secondary"
+                id="calendar-next" aria-label="Próximo mês" type="button">›</button></div>
+          </div>
+          <div class="calendar-grid" id="calendar-grid"></div>
+          <p class="calendar-selection" id="dashboard-calendar-selection" aria-live="polite">Exibindo as próximas
+            entrevistas.</p>
+        </section>
+        <section class="panel upcoming-panel">
+          <h3 id="upcoming-title">Próximas entrevistas</h3>
+          <div id="upcoming-interviews" class="upcoming-list"></div>
+        </section>
+      </div>
+    </section>
+
+    <section class="admin-section" id="section-vagas" hidden>
+      <div class="section-title">
+        <button id="new-vacancy" type="button">+ Nova vaga</button>
+      </div>
+      <form id="vacancy-form" class="panel form-grid" hidden>
+        <div class="form-heading">
+          <h3 id="vacancy-form-title">Cadastrar nova vaga</h3>
+          <p>O questionário será exibido automaticamente no formulário público.</p>
+        </div>
+
+        <label>Cargo<input name="cargo" maxlength="150" required placeholder="Ex.: Operador de caixa"></label>
+        <label>Unidade<select name="unidade" required>
+            <option value="supermercado-opcao-matriz">Supermercado Opção Matriz | Barbalha, Centro</option>
+            <option value="mercadao-opcao">Mercadão Opção | Barbalha, Alto da Alegria</option>
+            <option value="mercadinho-opcao">Mercadinho Opção | Barbalha, Bela Vista</option>
+            <option value="supermercado-opcao-franciscanos">Supermercado Opção Filial | Juazeiro do Norte, Franciscanos
+            </option>
+            <option value="sem-preferencia">A definir / sem preferência</option>
+          </select></label>
+        <label>Setor<select name="setor" required>
+            <option value="administrativo">Administrativo</option>
+            <option value="acougue">Açougue</option>
+            <option value="frios">Frios</option>
+            <option value="hortifruti">Hortifruti</option>
+            <option value="padaria">Padaria</option>
+            <option value="reposição">Reposição</option>
+            <option value="restaurante">Restaurante</option>
+            <option value="almoxarifado">Almoxarifado</option>
+            <option value="cpd">CPD</option>
+            <option value="compras">Compras</option>
+            <option value="controle-de-qualidade">Controle de Qualidade</option>
+            <option value="diretoria">Diretoria</option>
+            <option value="departamento-pessoal">Departamento Pessoal</option>
+            <option value="financeiro">Financeiro</option>
+            <option value="frente-de-loja">Frente de Loja</option>
+            <option value="gerente">Gerência</option>
+            <option value="marketing">Marketing</option>
+            <option value="prevencao">Prevenção</option>
+            <option value="recebimento">Recebimento</option>
+            <option value="tecnologia">Tecnologia</option>
+            <option value="tesouraria">Tesouraria</option>
+            <option value="vendas">Vendas</option>
+          </select></label>
+        <label>Início das inscrições<input name="inicio_inscricoes" type="date" required></label><label>Fim das
+          inscrições<input name="fim_inscricoes" type="date" required></label>
+        <label class="wide">Descrição da vaga<textarea name="descricao" rows="3" maxlength="5000" required
+            placeholder="Apresente as atividades, requisitos e benefícios..."></textarea></label>
+        <div class="wide questionnaire-builder">
+          <div class="inline-heading">
+            <div>
+              <h4>Questionário da candidatura</h4>
+              <p>Adicione perguntas que serão respondidas pelo candidato.</p>
+            </div><button type="button" class="button-secondary" id="add-question">+ Adicionar pergunta</button>
+          </div>
+          <div id="question-list"></div>
+        </div>
+        <div class="form-actions wide"><button type="submit" name="action" value="rascunho"
+            class="button-secondary">Salvar como rascunho</button><button type="submit" name="action"
+            value="publicar">Publicar vaga</button><button type="button" id="cancel-vacancy"
+            class="button-secondary">Cancelar</button></div>
+      </form>
+      <div id="vacancies-list" class="vacancies-list"></div>
+    </section>
+
+    <section class="admin-section" id="section-candidaturas" hidden>
+      <div class="panel application-toolbar"><label>Visualizar<select id="application-scope">
+            <option value="">Todas as candidaturas</option>
+          </select></label><label>Status<select id="application-status">
+            <option value="">Todos</option>
+            <option value="nao_avaliada">Não avaliadas</option>
+            <option value="aprovada">Aprovadas para Entrevistar</option>
+            <option value="rejeitada">Rejeitadas</option>
+            <option value="banco_talentos">Banco de talentos</option>
+          </select></label><button id="load-applications" type="button" class="button-secondary">Aplicar
+          filtros</button></div>
+      <form id="filters-form" class="filters-card compact-filters">
+        <div class="filter-field"><label for="filter-name">Nome</label><input id="filter-name" name="nome" type="search"
+            maxlength="150"></div>
+        <div class="filter-field"><label for="filter-email">E-mail</label><input id="filter-email" name="email"
+            type="search" maxlength="254"></div>
+        <div class="filter-field"><label for="filter-phone">Telefone</label><input id="filter-phone" name="telefone"
+            type="search" maxlength="30"></div>
+        <div class="filter-field"><label for="filter-city">Cidade</label><input id="filter-city" name="cidade"
+            type="search" maxlength="100"></div>
+        <div class="filter-field"><label for="filter-start">Recebida a partir de</label><input id="filter-start"
+            name="dataInicio" type="date"></div>
+        <div class="filter-field"><label for="filter-end">Recebida até</label><input id="filter-end" name="dataFim"
+            type="date"></div>
+        <div class="filter-actions"><button type="submit">Filtrar</button><button id="clear-filters"
+            class="button-secondary" type="reset">Limpar</button></div>
+      </form>
+      <div class="results-heading">
+        <h3>Resultados</h3>
+        <p id="results-count" aria-live="polite"></p>
+      </div>
+      <p id="results-message" class="message" role="status"></p>
+      <div id="applications-list" class="applications-list"></div>
+      <nav class="pagination" aria-label="Paginação"><button id="previous-page" class="button-secondary"
+          type="button">Anterior</button><span id="page-status"></span><button id="next-page" class="button-secondary"
+          type="button">Próxima</button></nav>
+    </section>
+
+    <!-- Área dedicada ao acompanhamento e à filtragem das entrevistas agendadas. -->
+    <section class="admin-section" id="section-entrevistas" hidden>
+      <div class="section-title">
+        <button id="refresh-interviews" class="button-secondary" type="button">Atualizar entrevistas</button>
+      </div>
+      <section class="panel calendar-panel interview-calendar-panel">
+        <div class="calendar-heading">
+          <div>
+            <h3>Calendário de entrevistas</h3>
+            <p>Selecione um dia para visualizar somente as entrevistas daquela data.</p>
+          </div>
+          <div class="calendar-controls"><button class="button-secondary" id="interviews-calendar-prev" type="button"
+              aria-label="Mês anterior">‹</button><strong id="interviews-calendar-month"></strong><button
+              class="button-secondary" id="interviews-calendar-next" type="button" aria-label="Próximo mês">›</button>
+          </div>
+        </div>
+        <div class="calendar-grid" id="interviews-calendar-grid"></div>
+        <p class="calendar-selection" id="interviews-calendar-selection" aria-live="polite">Todas as datas.</p>
+        <button id="clear-interview-date" class="button-secondary" type="button">Limpar seleção de dia</button>
+      </section>
+      <section class="panel interview-filters-panel">
+        <h3>Filtros das entrevistas</h3>
+        <form id="interview-filters" class="interview-filters">
+          <label>Nome do candidato<input id="interview-filter-name" name="nome" type="search"
+              placeholder="Buscar candidato"></label>
+          <label>Data inicial<input id="interview-filter-start" name="dataInicio" type="date"></label>
+          <label>Data final<input id="interview-filter-end" name="dataFim" type="date"></label>
+          <label>Unidade<select id="interview-filter-unit" name="unidade">
+              <option value="">Todas as unidades</option>
+              <option value="supermercado-opcao-matriz">Supermercado Opção Matriz | Barbalha, Centro</option>
+              <option value="mercadao-opcao">Mercadão Opção | Barbalha, Alto da Alegria</option>
+              <option value="mercadinho-opcao">Mercadinho Opção | Barbalha, Bela Vista</option>
+              <option value="supermercado-opcao-franciscanos">Supermercado Opção Filial | Juazeiro do Norte,
+                Franciscanos</option>
+            </select></label>
+          <label>Vaga<input id="interview-filter-vacancy" name="vaga" type="search" placeholder="Cargo ou vaga"></label>
+          <div class="filter-actions"><button type="submit">Aplicar filtros</button><button id="clear-interview-filters"
+              class="button-secondary" type="reset">Limpar filtros</button></div>
+        </form>
+      </section>
+      <div class="results-heading">
+        <h3>Lista de entrevistas</h3>
+        <p id="interviews-results-count" aria-live="polite"></p>
+      </div>
+      <p id="interviews-results-message" class="message" role="status"></p>
+      <div id="interviews-list" class="interviews-list"></div>
+    </section>
+
+    <section class="admin-section" id="section-configuracao" hidden>
+      <div class="settings-tabs" role="tablist" aria-label="Seções de configuração">
+        <button type="button" class="settings-tab active" id="settings-users-tab" role="tab" aria-selected="true"
+          aria-controls="settings-users-panel" data-settings-tab="users">Usuários</button>
+        <button type="button" class="settings-tab" id="settings-logs-tab" role="tab" aria-selected="false"
+          aria-controls="settings-logs-panel" data-settings-tab="logs">Logs</button>
+      </div>
+      <div id="settings-users-panel" class="settings-panel" role="tabpanel" aria-labelledby="settings-users-tab">
+        <form id="user-form" class="panel form-grid">
+          <div class="form-heading wide">
+            <h3>Cadastrar usuário</h3>
+            <p>O acesso é realizado com CPF e senha. Senha mínima de 12 caracteres.</p>
+          </div>
+          <label>Nome completo<input id="user-name" name="nome" maxlength="150" required></label><label>CPF<input
+              id="user-cpf" name="cpf" inputmode="numeric" maxlength="14" required></label><label>Senha<input
+              id="user-password" name="password" type="password" minlength="12" maxlength="1024" required></label>
+          <label class="check-label"><input type="checkbox" name="isAdmin"> Permitir gerenciamento de usuários</label>
+          <div class="form-actions wide"><button id="user-submit" type="submit">Cadastrar usuário</button></div>
+        </form>
+        <section class="panel user-list-panel">
+          <h3>Usuários cadastrados</h3>
+          <div id="users-list"></div>
+        </section>
+      </div>
+      <section id="settings-logs-panel" class="settings-panel" role="tabpanel" aria-labelledby="settings-logs-tab"
+        hidden>
+        <div class="panel logs-panel">
+          <div class="logs-heading">
+            <div>
+              <h3>Registro de atividades</h3>
+              <p>Histórico de operações administrativas, incluindo agendamentos, alterações e cancelamentos de
+                entrevistas.</p>
+            </div><button type="button" id="refresh-logs" class="button-secondary">Atualizar logs</button>
+          </div>
+          <div class="logs-table-wrap">
+            <table class="logs-table">
+              <thead>
+                <tr>
+                  <th>Data e hora</th>
+                  <th>Usuário</th>
+                  <th>Ação</th>
+                  <th>Descrição</th>
+                </tr>
+              </thead>
+              <tbody id="logs-list">
+                <tr>
+                  <td colspan="4">Selecione a aba para carregar os registros.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script src="/js/admin-candidaturas.js"></script>
+  <script src="/js/feedback.js" defer></script>
+</body>
+
+</html>

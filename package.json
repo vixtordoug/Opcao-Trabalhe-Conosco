@@ -1,0 +1,22 @@
+{
+  "name": "supermercado-opcao-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Site e formulário de candidaturas do Grupo Opção",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node backend/server.js",
+    "create-admin": "node scripts/create-admin.js",
+    "recreate-admin-user": "node scripts/recreate-admin-user.js",
+    "dev": "node --watch backend/server.js",
+    "test:seed": "node scripts/seed-test-data.js",
+    "test:clean": "node scripts/clean-test-data.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "multer": "^2.0.2"
+  },
+  "main": "backend/server.js"
+}

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<!-- Página pública de recrutamento: apresenta oportunidades e coleta os dados e documentos dos candidatos. -->
+
+<html lang="pt-BR">
+
+<!-- Metadados, título e folhas de estilo da página. -->
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Grupo Opção - uma história construída com trabalho, confiança e dedicação.">
+    <link rel="stylesheet" href="/css/trabalhe-conosco.css">
+    <link rel="stylesheet" href="/css/main.css">
+    <title>Grupo Opção | Supermercados</title>
+
+
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/feedback.css">
+</head>
+
+<!-- Conteúdo visual e interativo apresentado ao usuário. -->
+
+<body>
+    <header class="topo">
+        <div class="container barra">
+            <a class="marca" href="#inicio" aria-label="Página inicial do Grupo Opção">
+                <span class="marca-logo">
+                    <img src="/assets/images/visual-inline-01.png" alt="Logo Grupo Opção"></span>
+                <span class="marca-texto">Grupo Opção<span>Supermercados</span></span>
+            </a>
+
+            <nav class="menu" aria-label="Menu principal">
+                <a href="/index.html">Início</a>
+                <a href="/pages/ofertas.html">Ofertas</a>
+                <a href="/pages/encartes.html">Encartes</a>
+                <a href="#unidades">Nossas unidades</a>
+                <a href="/pages/trabalhe-conosco.html">Trabalhe conosco</a>
+                <a href="/pages/sobre-nos.html">Sobre</a>
+                <a class="area" href="/pages/areacolab.html" target="_blank">Área do colaborador</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section class="formulario">
+            <div class="container-form">
+
+
+
+                <form id="form-candidatura" class="campos-formulário" action="/api/candidaturas" method="post"
+                    enctype="multipart/form-data">
+                    <div class="envio-curriculo">
+                        <label for="arquivo">Currículo (PDF, DOC ou DOCX; até 5 MB)</label>
+                        <input type="file" name="arquivo" id="arquivo" accept=".pdf,.doc,.docx"
+                            aria-describedby="arquivo-ajuda" required>
+                        <small id="arquivo-ajuda">O arquivo será usado somente no processo seletivo.</small>
+                    </div>
+
+                    <div class="formulario">
+                        <h1>Formulário</h1>
+                        <p>Preencha o formulário com seus dados pessoais, responda a algumas perguntas e envie uma cópia
+                            do
+                            seu currículo atualizado</p>
+                        <br>
+                        <label for="nome">Nome completo</label>
+                        <input type="text" name="nome" id="nome" autocomplete="name" maxlength="150"
+                            placeholder="Digite seu nome completo" required>
+
+                        <label for="cpf">CPF</label>
+                        <input type="text" name="cpf" id="cpf" inputmode="numeric" maxlength="14"
+                            placeholder="Digite seu CPF" required>
+
+                        <label for="email">E-mail</label>
+                        <input type="email" name="email" id="email" autocomplete="email" maxlength="254"
+                            placeholder="Digite seu e-mail" required>
+
+                        <label for="telefone">Telefone/WhatsApp</label>
+                        <input type="tel" name="telefone" id="telefone" autocomplete="tel" maxlength="30"
+                            placeholder="Digite seu telefone/WhatsApp" required>
+
+                        <label for="cidade-residencia">Cidade de Residência</label>
+                        <input type="text" name="cidade-residencia" id="cidade-residencia" autocomplete="address-level2"
+                            maxlength="100" placeholder="Digite sua cidade de residência" required>
+                        <label for="vagas-abertas">Vagas Abertas</label>
+                        <select name="vaga_id" id="vagas-abertas">
+                            <option value="">Outras</option>
+                        </select>
+                        <p id="vaga-descricao" class="vaga-descricao" aria-live="polite" hidden></p>
+                        <label for="unidade-preferencia">Unidade de preferência</label>
+                        <select id="unidade-preferencia" name="opcoes">
+                            <option value="sem-preferencia">Sem preferência</option>
+                            <option value="supermercado-opcao-matriz">Supermercado Opção Matriz | Barbalha, Centro | Av. Cel. João Coelho</option>
+                            <option value="mercadao-opcao">Mercadão Opção | Barbalha, Alto da Alegria | Av. Gen. Costa Cavalcante</option>
+                            <option value="supermercado-opcao-franciscanos">Supermercado Opção Filial | Juazeiro do Norte, Franciscanos | R. Nossa Srª do Carmo</option>
+                            <option value="mercadinho-opcao">Mercadinho Opção | Barbalha, Bela Vista | Av. Jules Rimet</option>
+                        </select>
+
+                        <label for="sector">Setor de preferência</label>
+                        <select id="sector" name="sector" required>
+                            <option value="sem-preferencia">Sem Preferência</option>
+                            <option value="acougue">Açougue</option>
+                            <option value="frios">Frios</option>
+                            <option value="hortifruti">Hortifruti</option>
+                            <option value="padaria">Padaria</option>
+                            <option value="reposição">Reposição</option>
+                            <option value="restaurante">Restaurante</option>
+                            <option value="administrativo">Administrativo</option>
+                            <option value="almoxarifado">Almoxarifado</option>
+                            <option value="cpd">CPD</option>
+                            <option value="compras">Compras</option>
+                            <option value="controle-de-qualidade">Controle de Qualidade</option>
+                            <option value="diretoria">Diretoria</option>
+                            <option value="departamento-pessoal">Departamento Pessoal</option>
+                            <option value="financeiro">Financeiro</option>
+                            <option value="frente-de-loja">Frente de Loja</option>
+                            <option value="gerente">Gerente</option>
+                            <option value="marketing">Marketing</option>
+                            <option value="prevencao">Prevenção</option>
+                            <option value="recebimento">Recebimento</option>
+                            <option value="tecnologia">Tecnologia</option>
+                            <option value="tesouraria">Tesouraria</option>
+                            <option value="vendas">Vendas</option>
+                        </select>
+                        <label for="resumo-profissional">Escreva um resumo profissional</label>
+                        <textarea name="resumo-profissional" id="resumo-profissional" maxlength="5000"
+                            placeholder="Escreva seu resumo" required></textarea>
+                    </div>
+
+                    <div id="questionario-candidatura" class="formulario">
+
+                    </div>
+
+                    <div class="formulario">
+                        <label class="consentimento" for="consentimento-privacidade">
+                            <input type="checkbox" name="consentimento" id="consentimento-privacidade" required>
+                            Li e estou ciente de que meus dados serão tratados para fins de recrutamento e seleção.
+                        </label>
+                        <button class="botao-enviar" type="submit">Enviar candidatura</button>
+                    </div>
+                </form>
+            </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="rodape">
+        <div class="container rodape-inner">
+            <div class="rodape-marca">
+                <div class="rodape-logo">
+                    <img src="/assets/images/visual-inline-01.png" alt="Logo Grupo Opção">
+                    <div>Grupo Opção<span>Supermercados</span></div>
+                </div>
+                <span>Supermercados Opção · Barbalha, Juazeiro do Norte e Crato, Ceará</span>
+            </div>
+            <div>
+                <div class="footer-rede-social">
+                    <a href="https://www.instagram.com/supermercadosopcao/">
+                        <img id="icon-instagram" src="/assets/icons/logotipo-do-instagram.png" alt="">
+                        @supermercadoopcao</a>
+                </div>
+                <p>© <span id="ano"></span> Grupo Opção. Todos os direitos reservados.</p>
+            </div>
+        </div>
+    </footer>
+    <script src="/js/formulario.js"></script>
+    <script src="/js/feedback.js" defer></script>
+</body>
+<script src="/js/main.js"></script>
+
+</html>

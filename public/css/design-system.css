@@ -1,0 +1,62 @@
+/* Tokens visuais compartilhados: cores, tipografia, espaçamentos e componentes básicos. */
+
+/* Design system compartilhado — Grupo Opção */
+/* Variáveis e fundamentos visuais compartilhados. */
+:root {
+  color-scheme: light;
+  --opcao-navy: #142d4e;
+  --opcao-blue: #174a78;
+  --opcao-red: #c62828;
+  --opcao-gold: #d5a84b;
+  --opcao-ink: #202b38;
+  --opcao-muted: #667384;
+  --opcao-line: #e4e9ef;
+  --opcao-surface: #ffffff;
+  --opcao-canvas: #f5f7fa;
+  --opcao-radius: 14px;
+  --opcao-shadow: 0 12px 34px rgba(20,45,78,.08);
+  font-synthesis: none;
+}
+html { scroll-behavior: smooth; }
+body {
+  color: var(--opcao-ink);
+  background: var(--opcao-canvas);
+  font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+img { max-width: 100%; }
+a { text-underline-offset: 3px; }
+button, input, select, textarea { font: inherit; }
+button, [type="submit"], .btn, /* Componentes e padrões reutilizáveis. */
+.button, a.button {
+  transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease;
+}
+button:hover, [type="submit"]:hover, .btn:hover, .button:hover {
+  transform: translateY(-1px);
+}
+:focus-visible {
+  outline: 3px solid rgba(213,168,75,.72);
+  outline-offset: 3px;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select, textarea {
+  border-radius: 9px;
+  border-color: #d6dee8;
+  background-color: #fff;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--opcao-blue);
+  box-shadow: 0 0 0 3px rgba(23,74,120,.11);
+}
+.card, .form-card, .admin-card, .content-card, .panel {
+  border-radius: var(--opcao-radius);
+}
+::selection { color: #fff; background: var(--opcao-blue); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
