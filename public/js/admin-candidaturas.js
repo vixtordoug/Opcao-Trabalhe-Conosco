@@ -568,7 +568,7 @@ function applicationCard(app) {
   fields.append(field('Vaga', app.vaga_cargo || 'Banco de talentos / candidatura geral'), field('E-mail', app.email), field('Telefone', app.telefone), field('Cidade', app.cidade_residencia), field('Unidade', unitNames[app.unidade_preferencia] || app.unidade_preferencia), field('Setor', sectorNames[app.setor_preferencia] || app.setor_preferencia));
   const summary = document.createElement('p'); summary.className = 'application-resume'; summary.textContent = app.resumo_profissional;
   const actions = document.createElement('div'); actions.className = 'application-actions';
-  const download = document.createElement('a'); download.className = 'button-download'; download.href = `/api/admin/candidaturas/${app.id}/curriculo`; download.textContent = 'Baixar currículo';
+  const viewResume = document.createElement('a'); viewResume.className = 'button-download'; viewResume.href = `/api/admin/candidaturas/${app.id}/curriculo/visualizar`; viewResume.textContent = 'Visualizar currículo'; viewResume.setAttribute('target', '_blank'); viewResume.setAttribute('rel', 'noopener')
   const select = document.createElement('select'); select.setAttribute('aria-label', `Status de ${app.nome}`);
   Object.entries(statusNames).forEach(([key, label]) => select.add(new Option(label, key))); select.value = app.status || 'nao_avaliada';
   select.addEventListener('change', async () => { try { await json(`/api/admin/candidaturas/${app.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: select.value }) }); status.textContent = statusNames[select.value]; status.className = `status-badge ${select.value}`; message('Avaliação atualizada.'); } catch (e) { message(e.message, true); } });
@@ -578,7 +578,7 @@ function applicationCard(app) {
   const hasActiveInterview = Boolean(app.entrevista_id);
   interview.textContent = hasActiveInterview ? 'Alterar entrevista' : 'Marcar entrevista';
   interview.addEventListener('click', () => openInterviewForm(app, hasActiveInterview ? { id: app.entrevista_id, data: app.entrevista_data, hora: app.entrevista_hora, unidade: app.entrevista_unidade } : null));
-  actions.append(download, select, answers, interview);
+  actions.append(viewResume, select, answers, interview);
   card.append(head, status, fields, summary);
   if (hasActiveInterview) {
     const scheduled = document.createElement('div'); scheduled.className = 'application-interview-status';

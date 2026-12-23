@@ -30,6 +30,38 @@ if (formCandidatura) {
         "mercadao-bela-vista": "mercadinho-opcao",
     };
 
+    //Formatação do Input de CPF no formulário
+    function formatCPF(cpf) {
+        const digits = cpf.replace(/\D/g, "");
+
+        if (digits.length !== 11) {
+            return cpf;
+        }
+
+        return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+    }
+
+    const cpfInput = document.querySelector("#cpf");
+    cpfInput.addEventListener("blur", (event) => {
+        cpfInput.value = formatCPF(cpfInput.value);
+    });
+
+    //Formatação do Input de Telefone/WhatsApp no formulário
+    function formatTel(tel) {
+        const digits = tel.replace(/\D/g, "");
+
+        if (digits.length !== 11) {
+            return tel;
+        }
+
+        return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+    }
+
+    const telInput = document.querySelector("#telefone");
+    telInput.addEventListener("blur", (event) => {
+        telInput.value = formatTel(telInput.value);
+    });
+
     // Preenche o seletor com as vagas publicadas; a opção vazia representa "Outras".
     async function loadPublicVacancies() {
         if (!vacancySelect) return;
