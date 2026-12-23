@@ -134,7 +134,8 @@
     </section>
 
     <section class="admin-section" id="section-candidaturas" hidden>
-      <div class="panel application-toolbar"><label>Visualizar<select id="application-scope">
+      <div class="panel application-toolbar">
+        <label>Visualizar<select id="application-scope">
             <option value="">Todas as candidaturas</option>
           </select></label><label>Status<select id="application-status">
             <option value="">Todos</option>
@@ -143,7 +144,10 @@
             <option value="rejeitada">Rejeitadas</option>
             <option value="banco_talentos">Banco de talentos</option>
           </select></label><button id="load-applications" type="button" class="button-secondary">Aplicar
-          filtros</button></div>
+          filtros</button>
+      </div>
+
+      <button type="button" aria-expanded="false" aria-controls="filters-form">Filtros ></button>
       <form id="filters-form" class="filters-card compact-filters">
         <div class="filter-field"><label for="filter-name">Nome</label><input id="filter-name" name="nome" type="search"
             maxlength="150"></div>
@@ -153,12 +157,58 @@
             type="search" maxlength="30"></div>
         <div class="filter-field"><label for="filter-city">Cidade</label><input id="filter-city" name="cidade"
             type="search" maxlength="100"></div>
-        <div class="filter-field"><label for="filter-start">Recebida a partir de</label><input id="filter-start"
-            name="dataInicio" type="date"></div>
-        <div class="filter-field"><label for="filter-end">Recebida até</label><input id="filter-end" name="dataFim"
-            type="date"></div>
-        <div class="filter-actions"><button type="submit">Filtrar</button><button id="clear-filters"
-            class="button-secondary" type="reset">Limpar</button></div>
+        <div class="filter-field">
+          <label for="unidade-preferencia">Unidade de preferência
+            <select id="unidade-preferencia" name="unidade">
+              <option value="">Todas as unidades</option>
+              <option value="sem-preferencia">Sem preferência</option>
+              <option value="supermercado-opcao-matriz">Supermercado Opção Matriz | Barbalha, Centro | Av. Cel. João
+                Coelho
+              </option>
+              <option value="mercadao-opcao">Mercadão Opção | Barbalha, Alto da Alegria | Av. Gen. Costa Cavalcante
+              </option>
+              <option value="supermercado-opcao-franciscanos">Supermercado Opção Filial | Juazeiro do Norte,
+                Franciscanos |
+                R. Nossa Srª do Carmo</option>
+              <option value="mercadinho-opcao">Mercadinho Opção | Barbalha, Bela Vista | Av. Jules Rimet</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="filter-field">
+          <label for="sector">Setor de preferência
+            <select id="sector" name="setor">
+              <option value="">Todos os setores</option>
+              <option value="sem-preferencia">Sem Preferência</option>
+              <option value="acougue">Açougue</option>
+              <option value="frios">Frios</option>
+              <option value="hortifruti">Hortifruti</option>
+              <option value="padaria">Padaria</option>
+              <option value="reposição">Reposição</option>
+              <option value="restaurante">Restaurante</option>
+              <option value="administrativo">Administrativo</option>
+              <option value="almoxarifado">Almoxarifado</option>
+              <option value="cpd">CPD</option>
+              <option value="compras">Compras</option>
+              <option value="controle-de-qualidade">Controle de Qualidade</option>
+              <option value="diretoria">Diretoria</option>
+              <option value="departamento-pessoal">Departamento Pessoal</option>
+              <option value="financeiro">Financeiro</option>
+              <option value="frente-de-loja">Frente de Loja</option>
+              <option value="gerente">Gerente</option>
+              <option value="marketing">Marketing</option>
+              <option value="prevencao">Prevenção</option>
+              <option value="recebimento">Recebimento</option>
+              <option value="tecnologia">Tecnologia</option>
+              <option value="tesouraria">Tesouraria</option>
+              <option value="vendas">Vendas</option>
+            </select></label></div>
+          <div class="filter-field"><label for="filter-start">Recebida a partir de</label><input id="filter-start"
+              name="dataInicio" type="date"></div>
+          <div class="filter-field"><label for="filter-end">Recebida até</label><input id="filter-end" name="dataFim"
+              type="date"></div>
+          <div class="filter-actions"><button type="submit">Filtrar</button><button id="clear-filters"
+              class="button-secondary" type="reset">Limpar</button></div>
       </form>
       <div class="results-heading">
         <h3>Resultados</h3>

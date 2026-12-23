@@ -1076,7 +1076,7 @@ async function startServer() {
                 path.basename(request.file.path),
                 Number.isSafeInteger(fields.vagaId) ? fields.vagaId : null,
                 fields.respostas.slice(0, 20000),
-                fields.vagaId === null ? "banco_talentos" : "nao_avaliada",
+                "nao_avaliada",
             );
         } catch (error) {
             await removeUpload(request.file.path);

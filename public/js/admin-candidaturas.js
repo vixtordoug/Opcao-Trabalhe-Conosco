@@ -223,7 +223,7 @@ function renderUpcoming() {
     vacancyName.className = 'upcoming-detail';
     const vacancyNameLabel = document.createElement('b');
     vacancyNameLabel.textContent = 'Vaga Selecionada: ';
-    vacancyName.append(vacancyNameLabel, document.createTextNode(interview.vaga_cargo || 'Banco de talentos / candidatura geral'));
+    vacancyName.append(vacancyNameLabel, document.createTextNode(interview.vaga_cargo || 'Candidatura Geral'));
 
     const vacancySector = document.createElement('p');
     vacancySector.className = 'upcoming-detail';
@@ -279,7 +279,7 @@ function renderInterviewsList() {
     header.append(candidate, date);
 
     const details = document.createElement('p');
-    details.textContent = `Vaga: ${interview.vaga_cargo || 'Banco de talentos / candidatura geral'} · Unidade: ${unitNames[interview.unidade] || interview.unidade}`;
+    details.textContent = `Vaga: ${interview.vaga_cargo || 'Candidatura Geral'} · Unidade: ${unitNames[interview.unidade] || interview.unidade}`;
     const id = document.createElement('small');
     id.textContent = `Entrevista #${interview.id} · Candidatura #${interview.candidatura_id}`;
     card.append(header, details, id);
@@ -565,7 +565,7 @@ function applicationCard(app) {
   head.append(title, date);
   const status = document.createElement('span'); status.className = `status-badge ${app.status || 'nao_avaliada'}`; status.textContent = statusNames[app.status] || 'Não avaliada';
   const fields = document.createElement('div'); fields.className = 'application-fields';
-  fields.append(field('Vaga', app.vaga_cargo || 'Banco de talentos / candidatura geral'), field('E-mail', app.email), field('Telefone', app.telefone), field('Cidade', app.cidade_residencia), field('Unidade', unitNames[app.unidade_preferencia] || app.unidade_preferencia), field('Setor', sectorNames[app.setor_preferencia] || app.setor_preferencia));
+  fields.append(field('Vaga', app.vaga_cargo || 'Candidatura Geral'), field('E-mail', app.email), field('Telefone', app.telefone), field('Cidade', app.cidade_residencia), field('Unidade', unitNames[app.unidade_preferencia] || app.unidade_preferencia), field('Setor', sectorNames[app.setor_preferencia] || app.setor_preferencia));
   const summary = document.createElement('p'); summary.className = 'application-resume'; summary.textContent = app.resumo_profissional;
   const actions = document.createElement('div'); actions.className = 'application-actions';
   const viewResume = document.createElement('a'); viewResume.className = 'button-download'; viewResume.href = `/api/admin/candidaturas/${app.id}/curriculo/visualizar`; viewResume.textContent = 'Visualizar currículo'; viewResume.setAttribute('target', '_blank'); viewResume.setAttribute('rel', 'noopener')
