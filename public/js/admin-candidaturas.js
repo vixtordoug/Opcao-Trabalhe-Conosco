@@ -650,3 +650,15 @@ $('#logout-button').addEventListener('click', async e => { e.currentTarget.disab
 // Confere a sessão antes de revelar as áreas permitidas do painel.
 async function init() { try { const session = await json('/api/admin/session'); $('#admin-username').textContent = session.username; state.canManageUsers = session.canManageUsers === true; $('#config-link').hidden = !state.canManageUsers; if (!state.canManageUsers) $('#section-configuracao').remove(); const section = location.hash.slice(1); switchSection(['inicio', 'vagas', 'candidaturas', 'entrevistas', 'configuracao'].includes(section) && (section !== 'configuracao' || state.canManageUsers) ? section : 'inicio') } catch (e) { location.replace('/admin') } }
 init();
+
+//Faz o filtro de Candidaturas ser ocultado e apresentado
+const filterToggle = document.querySelector('[aria-controls="filters-form"]');
+filterToggle.addEventListener("click", () => {
+  const formFilter = document.querySelector("#filters-form");
+  formFilter.toggleAttribute("hidden");
+  const buttonFiltersForm = document.querySelector("#button-filters-form");
+  if (formFilter.hidden) {
+    buttonFiltersForm.textContent = "Filtro";
+    buttonFiltersForm.setAttribute("aria-expanded", String(!formFilter.hidden));
+  }
+})

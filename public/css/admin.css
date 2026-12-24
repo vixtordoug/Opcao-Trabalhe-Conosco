@@ -218,6 +218,10 @@ button:disabled {
     margin: 28px 0;
 }
 
+#filters-form[hidden] {
+    display: none;
+}
+
 .user-form[hidden] {
     display: none;
 }
@@ -433,4 +437,14 @@ button:disabled {
     .application-actions .button-download {
         width: 100%;
     }
+}
+
+#button-filters-form {
+    gap: 8px
+}
+
+#button-filters-form img{
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
 }
