@@ -1,5 +1,6 @@
 node_modules/
 private-data/
+CONTEXTO-PROJETO.md
 # Banco SQLite e arquivos auxiliares WAL/SHM
 *.sqlite
 *.sqlite-shm

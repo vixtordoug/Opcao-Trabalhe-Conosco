@@ -70,7 +70,7 @@ O painel está em `/admin/candidaturas` e é composto por cinco áreas no menu s
 1. **Início:** indicadores de vagas e candidaturas, calendário de entrevistas e próximas entrevistas.
 2. **Gestão de Vagas:** cadastro de oportunidades, descrição, cargo, unidade, setor, período de inscrição e questionário.
 3. **Candidaturas:** pesquisa e filtros, paginação, consulta de respostas, download de currículo, avaliação e agendamento de entrevista.
-4. **Entrevistas:** calendário mensal interativo, filtros e lista de todos os agendamentos retornados pela API.
+4. **Entrevistas:** calendário mensal interativo, filtros e lista de entrevistas com status agendada.
 5. **Configuração:** cadastro e remoção de usuários administrativos. O item é exibido somente para usuários com permissão de gerenciamento.
 
 ### 4.1 Calendário da página Início
@@ -91,43 +91,23 @@ A aba possui um calendário equivalente ao da página Início e uma lista com os
 - Os filtros são combinados: a entrevista precisa atender a todos os critérios preenchidos.
 - A lista é ordenada por data e horário, em ordem crescente.
 - **Atualizar entrevistas** consulta novamente a API e atualiza o calendário e a lista.
-- Os filtros são aplicados no navegador sobre os registros devolvidos pela rota administrativa; não há paginação nessa lista nesta versão.
+- Os filtros são aplicados no navegador sobre os registros devolvidos pelo backend; a lista não tem paginação nesta versão e exibe entrevistas com status agendada.
 
 ### 4.3 Agendamento de entrevistas
 
-O agendamento é iniciado pelo botão **Marcar entrevista** em um cartão de candidatura. O formulário solicita data, horário e unidade. O navegador envia esses dados junto ao identificador da candidatura para `POST /api/admin/entrevistas`.
+O agendamento é iniciado pelo botão **Marcar entrevista** em um cartão de candidatura. O formulário solicita data, horário e unidade. O painel também permite editar ou remarcar entrevistas e cancelá-las mediante justificativa.
 
-A tabela `entrevistas` contém, atualmente, `id`, `candidatura_id`, `data`, `hora`, `unidade`, `observacoes` e `criada_em`. A consulta administrativa combina entrevistas com candidaturas e vagas para apresentar nome e cargo.
+O backend valida as operações e exige sessão administrativa válida para acessar dados ou alterar agendamentos. O cancelamento exige uma justificativa.
 
-**Limitação atual:** o painel permite consultar e criar agendamentos, mas ainda não oferece edição, cancelamento ou alteração de status de uma entrevista. Não presumir que essas operações existam na API.
+## 5. Páginas e funcionalidades públicas
 
-## 5. Dados e endpoints relevantes
+Páginas e funcionalidades disponíveis sem autenticação:
 
-Rotas públicas principais:
+- O site institucional e o formulário público de candidatura.
+- A consulta de vagas publicadas e o envio de candidaturas.
+- A tela de entrada do painel administrativo. A disponibilidade da interface não concede acesso aos dados ou às operações administrativas.
 
-- `GET /` — site institucional.
-- `GET /admin` — tela de login.
-- `GET /admin/candidaturas` — painel administrativo.
-- `GET /api/health` — verificação de disponibilidade.
-- `GET /api/vagas` — vagas públicas disponíveis.
-- `POST /api/candidaturas` — envio de candidatura.
-
-Rotas administrativas (exigem sessão válida):
-
-- `GET /api/admin/session` — usuário e permissões da sessão.
-- `GET /api/admin/dashboard` — indicadores do Dashboard.
-- `GET /api/admin/vagas` e `POST /api/admin/vagas` — consulta e criação de vagas.
-- `PATCH /api/admin/vagas/:id/status` — atualização do status de vaga.
-- `GET /api/admin/candidaturas` — consulta paginada de candidaturas e filtros.
-- `PATCH /api/admin/candidaturas/:id/status` — atualização da avaliação.
-- `GET /api/admin/candidaturas/:id/curriculo` — download de currículo.
-- `GET /api/admin/entrevistas` — lista todos os agendamentos, ordenados por data e horário.
-- `POST /api/admin/entrevistas` — cria um agendamento.
-- `/api/admin/usuarios` — gerenciamento de usuários, sujeito à permissão específica.
-
-### Estrutura retornada por `GET /api/admin/entrevistas`
-
-A resposta possui o formato `{ "entrevistas": [...] }`. Cada registro inclui os campos da entrevista (`id`, `candidatura_id`, `data`, `hora`, `unidade`, `observacoes`, `criada_em`) e os dados associados à candidatura/vaga (`nome`, `vaga_cargo`). O frontend utiliza esses campos para contar entrevistas no calendário, filtrar e montar os cartões.
+As funcionalidades administrativas exigem autenticação e autorização verificadas no backend. O gerenciamento de usuários requer permissão administrativa adicional. Este README público não documenta os caminhos nem os contratos detalhados das APIs administrativas.
 
 ## 6. Organização do frontend
 
@@ -147,7 +127,7 @@ Os arquivos HTML, CSS e JavaScript receberam comentários explicativos para indi
 
 ## 7. Segurança e armazenamento
 
-O banco, a chave de criptografia, as credenciais administrativas e os currículos permanecem em `private-data/`, fora da pasta pública. Por padrão, o diretório privado é `<raiz-do-projeto>/private-data`. Em produção, recomenda-se definir `PRIVATE_DATA_DIR` para um diretório persistente e não servido pelo servidor web.
+O banco, a chave de criptografia, as credenciais administrativas e os currículos permanecem em `private-data/`, fora da pasta pública. Por padrão, o diretório privado é `<raiz-do-projeto>/private-data`. Em produção, recomenda-se definir `PRIVATE_DATA_DIR` para um diretório persistente e não servido pelo servidor web. Detalhes internos da arquitetura e dos contratos administrativos devem permanecer em documentação local não versionada.
 
 - Não publique `private-data/`, `.env`, chaves ou credenciais no Git.
 - Restrinja o acesso ao diretório privado ao usuário que executa o serviço.
@@ -170,7 +150,7 @@ A inicialização do backend contém a criação/atualização de tabelas. Antes
 - Não colocar dados privados dentro de `public/`.
 - Usar `textContent` para inserir conteúdo dinâmico de usuários sempre que possível; evitar inserir dados não confiáveis por `innerHTML`.
 - Ao criar uma nova área no painel, adicionar o link no `<nav>`, a seção correspondente, o título em `switchSection()` e o carregamento de dados.
-- Atualizar este README sempre que mudar rotas, regras de negócio, estrutura de dados ou comportamento visível.
+- Atualizar este README quando mudarem funcionalidades públicas, regras de negócio ou comportamento visível. Manter detalhes internos das APIs administrativas em documentação local não versionada.
 - Validar alterações JavaScript com `node --check` e testar os fluxos no navegador antes de publicar.
 
 ## 9. Próximas melhorias possíveis (não implementadas)
