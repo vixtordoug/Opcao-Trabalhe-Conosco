@@ -17,6 +17,7 @@ const { mkdir, readFile, unlink, writeFile } = require("node:fs/promises");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const { error } = require("node:console");
+const { request } = require("node:https");
 
 const ROOT_DIR = path.resolve(__dirname, "..");
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -619,6 +620,18 @@ async function startServer() {
         response.json({ message: "Usuário removido." });
     });
 
+
+    app.delete("/api/admin/vagas/:id", requireAdmin, (request, response) => {
+        const id = Number(request.params.id)
+        if (!Number.isSafeInteger(id) || id < 1) { response.status(400).json({ error: "Vagas Inválida." }); return; }
+        const target = database.prepare("SELECT id, status FROM vagas WHERE id=?").get(id);
+        if (!target) { response.status(404).json({ error: "Vaga não encontrada. " }); return; }
+        if (target.status !== "rascunho" ) { response.status(409).json({ error: "Vaga não pode ser excluída. "}); return; }
+        if (database.prepare("SELECT COUNT(*) AS total FROM candidaturas WHERE vaga_id=?").get(id).total > 0) {response.status(409).json({ error: "Vaga não pode ser excluída, pois contêm candidaturas. "}); return; }
+        database.prepare("DELETE FROM vagas WHERE id=?").run(id);
+        response.json({ message: "Vaga Excluída. "});
+    });
+
     app.post("/api/admin/usuarios", requireAdmin, express.json({ limit: "10kb" }), async (request, response) => {
         if (request.adminSession.canManageUsers !== true) {
             response.status(403).json({ error: "Somente o administrador pode cadastrar usuários." });
@@ -912,6 +925,23 @@ async function startServer() {
             VALUES (?,?,?,?,?,?,?,?)`).run(descricao, cargo, unidade, setor, inicio, fim, JSON.stringify(questionario), b.publicar ? "publicada" : "rascunho");
         response.status(201).json({ id: Number(result.lastInsertRowid), message: "Vaga cadastrada." });
     });
+
+app.put("/api/admin/vagas/:id", requireAdmin, (request, response) => {
+    const id = Number(request.params.id)
+    if (!Number.isSafeInteger(id) || id < 1) {
+        response.status(400).json({ error: "Vaga não existe. "}); return; 
+    }
+    const target = database.prepare("SELECT id, status FROM vagas WHERE id=?").get(id);
+    if (!target) {
+        response.status(404).json({ error: "Vaga inválida. "});
+        return;
+    }
+    if (target.status !== "rascunho") {
+        response.status(409).json({ error: "Vaga não pode ser alterada. "});
+        return;
+    }
+    
+})
 
     app.patch("/api/admin/vagas/:id/status", requireAdmin, express.json({ limit: "5kb" }), (request, response) => {
         const id = Number(request.params.id), status = request.body?.status;

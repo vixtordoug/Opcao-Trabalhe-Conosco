@@ -547,9 +547,78 @@ $('#vacancy-form').addEventListener('submit', async event => {
   }
 });
 // Consulta as vagas cadastradas e desenha um cartão para cada oportunidade.
-async function loadVacancies() { try { const { vagas } = await json('/api/admin/vagas'); const root = $('#vacancies-list'); root.replaceChildren(); if (!vagas.length) { root.textContent = 'Ainda não há vagas cadastradas.'; return } vagas.forEach(v => { const card = document.createElement('article'); card.className = 'vacancy-card'; const top = document.createElement('div'); top.className = 'vacancy-top'; const info = document.createElement('div'); const title = document.createElement('h3'); title.textContent = v.cargo; const desc = document.createElement('p'); desc.textContent = v.descricao; const meta = document.createElement('small'); meta.textContent = `${unitNames[v.unidade] || v.unidade} · ${sectorNames[v.setor] || v.setor} · ${v.candidaturas} candidatura(s) · Inscrições: ${formatDate(v.inicio_inscricoes)} a ${formatDate(v.fim_inscricoes)}`; info.append(title, desc, meta); const badge = document.createElement('span'); badge.className = `status-badge ${v.status}`; badge.textContent = { publicada: 'Publicada', encerrada: 'Encerrada', rascunho: 'Rascunho' }[v.status]; top.append(info, badge); const actions = document.createElement('div'); actions.className = 'card-actions'; if (v.status !== 'encerrada') { const close = document.createElement('button'); close.className = 'button-secondary'; close.textContent = v.status === 'rascunho' ? 'Publicar' : 'Encerrar inscrições'; close.addEventListener('click', () => updateVacancyStatus(v.id, v.status === 'rascunho' ? 'publicada' : 'encerrada')); actions.append(close) } card.append(top, actions); root.append(card) }) } catch (e) { message(e.message, true) } }
+async function loadVacancies() {
+  try {
+    const { vagas } = await json('/api/admin/vagas');
+    const root = $('#vacancies-list');
+    root.replaceChildren();
+
+    if (!vagas.length) {
+      root.textContent = 'Ainda não há vagas cadastradas.';
+      return;
+    }
+
+    vagas.forEach(v => {
+      const card = document.createElement('article');
+      card.className = 'vacancy-card';
+
+      const top = document.createElement('div');
+      top.className = 'vacancy-top';
+
+      const info = document.createElement('div');
+      const title = document.createElement('h3');
+      title.textContent = v.cargo;
+      const desc = document.createElement('p');
+      desc.textContent = v.descricao;
+      const meta = document.createElement('small');
+      meta.textContent = `${unitNames[v.unidade] || v.unidade} · ${sectorNames[v.setor] || v.setor} · ${v.candidaturas} candidatura(s) · Inscrições: ${formatDate(v.inicio_inscricoes)} a ${formatDate(v.fim_inscricoes)}`;
+      info.append(title, desc, meta);
+
+      const badge = document.createElement('span');
+      badge.className = `status-badge ${v.status}`;
+      badge.textContent = {
+        publicada: 'Publicada',
+        encerrada: 'Encerrada',
+        rascunho: 'Rascunho',
+      }[v.status];
+      top.append(info, badge);
+
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+
+      if (v.status == 'rascunho') {
+        const delRascunho = document.createElement('button');
+        delRascunho.className = 'button-secondary';
+        delRascunho.textContent = "Excluir Rascunho"
+        delRascunho.addEventListener('click', () => deleteVacancy(v.id))
+        actions.append(delRascunho);
+      }
+
+      if (v.status !== 'encerrada') {
+        const close = document.createElement('button');
+        close.className = 'button-secondary';
+        close.textContent = v.status === 'rascunho'
+          ? 'Publicar'
+          : 'Encerrar inscrições';
+        close.addEventListener('click', () => updateVacancyStatus(
+          v.id,
+          v.status === 'rascunho' ? 'publicada' : 'encerrada',
+        ));
+        actions.append(close);
+      }
+
+      card.append(top, actions);
+      root.append(card);
+    });
+  } catch (e) {
+    message(e.message, true);
+  }
+}
 // Envia ao backend a mudança de status de publicação de uma vaga.
 async function updateVacancyStatus(id, status) { try { await json(`/api/admin/vagas/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }); loadVacancies(); message('Status da vaga atualizado.') } catch (e) { message(e.message, true) } }
+//Envia ao backend a solicitação de exclusão de uma vaga em rascunho
+async function deleteVacancy(id) {
+  if (!confirm("Deseja continuar com a exclusão?")) { return; } try { await json(`/api/admin/vagas/${id}`, { method: 'DELETE' }); loadVacancies(); message('Vaga Excluída.') } catch (e) { message(e.message, true) }}
 // Atualiza as opções do filtro por vaga sem perder a seleção atual.
 async function loadVacancyOptions() { try { const { vagas } = await json('/api/admin/vagas'); const select = $('#application-scope'); const current = select.value; select.replaceChildren(new Option('Todas as candidaturas', '')); vagas.forEach(v => select.add(new Option(v.cargo, v.id))); select.value = current; } catch (e) { message(e.message, true) } }
 // Gera um par rótulo/valor usado na ficha resumida de uma candidatura.
@@ -657,5 +726,5 @@ filterToggle.addEventListener("click", () => {
   const formFilter = document.querySelector("#filters-form");
   formFilter.toggleAttribute("hidden");
   const buttonFiltersForm = document.querySelector("#button-filters-form");
-    buttonFiltersForm.setAttribute("aria-expanded", String(!formFilter.hidden));
+  buttonFiltersForm.setAttribute("aria-expanded", String(!formFilter.hidden));
 })
