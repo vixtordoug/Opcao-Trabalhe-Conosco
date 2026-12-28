@@ -984,7 +984,7 @@ async function startServer() {
         const fields = {
             nome: getTextField(body, "nome", 150),
             cpf: getTextField(body, "cpf", 20),
-            email: getTextField(body, "email", 254),
+            email: getTextField(body, "email", 254).toLowerCase(),
             telefone: getTextField(body, "telefone", 30),
             cidade: getTextField(body, "cidade-residencia", 100),
             unidade: getTextField(body, "opcoes", 40) || "sem-preferencia",

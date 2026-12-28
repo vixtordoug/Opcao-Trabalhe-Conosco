@@ -447,4 +447,10 @@ button:disabled {
     width: 20px;
     height: 20px;
     object-fit: contain;
+    transform: rotate(90deg);
+    transition: transform 0.2s ease;
+}
+
+#button-filters-form[aria-expanded="true"] img {
+    transform: rotate(-90deg);
 }

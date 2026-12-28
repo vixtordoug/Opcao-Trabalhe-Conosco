@@ -657,8 +657,5 @@ filterToggle.addEventListener("click", () => {
   const formFilter = document.querySelector("#filters-form");
   formFilter.toggleAttribute("hidden");
   const buttonFiltersForm = document.querySelector("#button-filters-form");
-  if (formFilter.hidden) {
-    buttonFiltersForm.textContent = "Filtro";
     buttonFiltersForm.setAttribute("aria-expanded", String(!formFilter.hidden));
-  }
 })
