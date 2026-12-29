@@ -573,6 +573,273 @@
   margin-top: 16px
 }
 
+.interview-execution-content {
+  display: grid;
+  gap: 20px
+}
+
+.interview-execution-content section {
+  display: grid;
+  gap: 12px
+}
+
+.interview-execution-content h3 {
+  margin: 0
+}
+
+.interview-execution-checklist {
+  display: grid;
+  gap: 8px
+}
+
+.interview-execution-checklist label,
+.interview-execution-question {
+  display: grid;
+  gap: 7px
+}
+
+.interview-execution-checklist label {
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center
+}
+
+.interview-execution-question {
+  padding: 14px;
+  border: 1px solid #eee9e4;
+  border-radius: 12px
+}
+
+.interview-execution-question .question-options {
+  display: grid;
+  gap: 7px
+}
+
+.interview-execution-actions {
+  justify-content: space-between
+}
+
+.interview-model-config {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px
+}
+
+.interview-model-config fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #eee9e4;
+  border-radius: 12px
+}
+
+.interview-model-config label {
+  display: flex;
+  align-items: center;
+  gap: 8px
+}
+
+@media (max-width: 760px) {
+  .interview-model-config {
+    grid-template-columns: 1fr
+  }
+}
+
+.checklist-form {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 24px
+}
+
+.checklist-form>label {
+  display: grid;
+  gap: 7px;
+  font-size: .88rem;
+  font-weight: 700
+}
+
+.checklist-form input {
+  width: 100%;
+  min-height: 44px
+}
+
+.checklist-items-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px
+}
+
+.checklist-items {
+  display: grid;
+  gap: 8px
+}
+
+.checklist-item-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px
+}
+
+.checklist-item-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px
+}
+
+.checklist-item-row .checklist-item-description {
+  min-height: 42px
+}
+
+.checklist-template-list {
+  padding-top: 18px;
+  border-top: 1px solid #eee9e4
+}
+
+.checklist-template-list h3 {
+  margin: 0 0 12px
+}
+
+.checklist-template-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid #eee9e4
+}
+
+.checklist-template-card strong,
+.checklist-template-card small {
+  display: block
+}
+
+.checklist-template-card small {
+  margin-top: 4px;
+  color: #70747c
+}
+
+.checklist-template-actions {
+  display: flex;
+  gap: 8px
+}
+
+.interview-management-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px
+}
+
+.interview-model-manager {
+  margin-top: 18px
+}
+
+.interview-model-manager[hidden],
+.checklist-form[hidden],
+.checklist-template-list[hidden] {
+  display: none
+}
+
+.manager-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px
+}
+
+.manager-heading h3 {
+  margin: 0
+}
+
+.interview-management-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 8px 0
+}
+
+.interview-model-manager {
+  margin-top: 18px
+}
+
+.checklist-template-list {
+  display: grid;
+  gap: 2px
+}
+
+@media (max-width: 520px) {
+  .interview-management-options,
+  .manager-heading {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+    flex-direction: column
+  }
+}
+
+.interview-question-template-section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #eee9e4
+}
+
+.interview-question-template-section>h3 {
+  margin: 0 0 12px
+}
+
+.interview-question-list {
+  display: grid;
+  gap: 12px
+}
+
+.interview-model-selection {
+  display: grid;
+  gap: 12px
+}
+
+.interview-model-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px
+}
+
+.interview-model-grid fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #eee9e4;
+  border-radius: 12px
+}
+
+.interview-model-grid label {
+  display: flex;
+  align-items: center;
+  gap: 8px
+}
+
+@media (max-width: 760px) {
+  .interview-model-grid {
+    grid-template-columns: 1fr
+  }
+}
+
+@media (max-width: 520px) {
+  .checklist-template-card,
+  .checklist-items-heading {
+    align-items: stretch;
+    flex-direction: column
+  }
+
+  .checklist-item-row {
+    grid-template-columns: 18px minmax(0, 1fr)
+  }
+
+  .checklist-item-row .question-remove {
+    grid-column: 1 / -1
+  }
+}
+
 .answers-dialog {
   width: min(720px, calc(100vw - 32px));
   max-height: calc(100vh - 48px);

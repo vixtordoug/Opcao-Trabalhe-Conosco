@@ -126,6 +126,19 @@
           </div>
           <div id="question-list"></div>
         </div>
+        <div class="wide interview-model-selection">
+          <h4>Modelos para entrevistas</h4>
+          <div class="interview-model-grid">
+            <fieldset>
+              <legend>Checklists</legend>
+              <div id="vacancy-checklist-selection"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Questionários</legend>
+              <div id="vacancy-question-template-selection"></div>
+            </fieldset>
+          </div>
+        </div>
         <div class="form-actions wide"><button type="submit" name="action" value="rascunho"
             class="button-secondary">Salvar como rascunho</button><button type="submit" name="action"
             value="publicar">Publicar vaga</button><button type="button" id="cancel-vacancy"
@@ -221,6 +234,33 @@
               class="button-secondary" type="reset">Limpar</button></div>
       </form>
       </dialog>
+      <dialog id="interview-execution-dialog" class="filter-dialog interview-dialog" aria-labelledby="interview-execution-title">
+        <div class="dialog-heading">
+          <div>
+            <h2 id="interview-execution-title">Iniciar entrevista</h2>
+            <p id="interview-execution-candidate"></p>
+          </div>
+          <button type="button" id="close-interview-execution" class="button-secondary" aria-label="Fechar entrevista">Fechar</button>
+        </div>
+        <div class="interview-execution-content">
+          <section>
+            <h3>Modelos desta entrevista</h3>
+            <div id="interview-model-config"></div>
+          </section>
+          <section>
+            <h3>Checklists</h3>
+            <div id="interview-execution-checklists"></div>
+          </section>
+          <section>
+            <h3>Questionário</h3>
+            <div id="interview-execution-questions"></div>
+          </section>
+        </div>
+        <div class="dialog-actions interview-execution-actions">
+          <button type="button" id="save-interview-progress" class="button-secondary">Salvar andamento</button>
+          <button type="button" id="complete-interview" class="button-download">Concluir entrevista</button>
+        </div>
+      </dialog>
       <div class="results-heading">
         <h3>Resultados</h3>
         <p id="results-count" aria-live="polite"></p>
@@ -238,7 +278,76 @@
         <button id="refresh-interviews" class="button-secondary" type="button">Atualizar entrevistas</button>
         <button id="open-interview-calendar" type="button" class="button-download">Calendário</button>
         <button id="open-interview-filters" type="button" class="button-download">Filtros</button>
+        <button id="open-checklist-management" type="button" class="button-download">Gestão de Entrevistas</button>
       </div>
+      <dialog id="checklist-management-dialog" class="filter-dialog interview-dialog" aria-labelledby="checklist-management-title">
+        <div class="dialog-heading">
+          <div>
+            <h2 id="checklist-management-title">Gestão de Entrevistas</h2>
+            <p>Escolha o tipo de modelo que deseja gerenciar.</p>
+          </div>
+          <button type="button" id="close-checklist-management" class="button-secondary" aria-label="Fechar gestão de checklists">Fechar</button>
+        </div>
+
+        <div id="interview-management-options" class="interview-management-options">
+          <button type="button" id="manage-checklists" class="button-download">Gerenciar checklists</button>
+          <button type="button" id="manage-interview-questionnaires" class="button-download">Gerenciar questionários</button>
+        </div>
+
+        <section id="checklist-manager" class="interview-model-manager" hidden>
+          <div id="checklist-list-view">
+            <div class="manager-heading">
+              <h3>Checklists cadastrados</h3>
+              <button type="button" id="new-checklist" class="button-download">+ Novo checklist</button>
+            </div>
+            <div id="checklist-template-list" class="checklist-template-list"></div>
+          </div>
+          <form id="checklist-form" class="checklist-form" hidden>
+            <div class="manager-heading">
+              <h3 id="checklist-editor-title">Novo checklist</h3>
+              <button type="button" id="cancel-checklist-edit" class="button-secondary">Voltar à lista</button>
+            </div>
+            <label>Título do checklist
+              <input name="titulo" maxlength="150" required placeholder="Ex.: Checklist de entrevista administrativa">
+            </label>
+            <div class="checklist-items-heading">
+              <strong>Itens do checklist</strong>
+              <button type="button" id="add-checklist-item" class="button-secondary">+ Adicionar item</button>
+            </div>
+            <div id="checklist-items" class="checklist-items"></div>
+            <div class="dialog-actions">
+              <button type="submit" class="button-download">Salvar checklist</button>
+            </div>
+          </form>
+        </section>
+
+        <section id="interview-question-manager" class="interview-model-manager" hidden>
+          <div id="interview-question-list-view">
+            <div class="manager-heading">
+              <h3>Questionários cadastrados</h3>
+              <button type="button" id="new-interview-question" class="button-download">+ Novo questionário</button>
+            </div>
+            <div id="interview-question-template-list" class="checklist-template-list"></div>
+          </div>
+          <form id="interview-question-form" class="checklist-form" hidden>
+            <div class="manager-heading">
+              <h3 id="interview-question-editor-title">Novo questionário</h3>
+              <button type="button" id="cancel-interview-question-edit" class="button-secondary">Voltar à lista</button>
+            </div>
+            <label>Título do questionário
+              <input name="titulo" maxlength="150" required placeholder="Ex.: Avaliação comportamental">
+            </label>
+            <div class="checklist-items-heading">
+              <strong>Perguntas</strong>
+              <button type="button" id="add-interview-question" class="button-secondary">+ Adicionar pergunta</button>
+            </div>
+            <div id="interview-question-list" class="interview-question-list"></div>
+            <div class="dialog-actions">
+              <button type="submit" class="button-download">Salvar questionário</button>
+            </div>
+          </form>
+        </section>
+      </dialog>
       <dialog id="interview-calendar-dialog" class="filter-dialog interview-dialog" aria-labelledby="interview-calendar-dialog-title">
       <section class="panel calendar-panel interview-calendar-panel">
         <div class="calendar-heading">

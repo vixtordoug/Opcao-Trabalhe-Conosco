@@ -128,6 +128,18 @@ function createDatabase() {
             status TEXT NOT NULL DEFAULT 'agendada' CHECK (status IN ('agendada','cancelada')),
             criada_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS checklist_templates (
+            id INTEGER PRIMARY KEY,
+            titulo TEXT NOT NULL,
+            itens TEXT NOT NULL DEFAULT '[]',
+            criada_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS interview_question_templates (
+            id INTEGER PRIMARY KEY,
+            titulo TEXT NOT NULL,
+            perguntas TEXT NOT NULL DEFAULT '[]',
+            criada_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
         CREATE TABLE IF NOT EXISTS logs_admin (
             id INTEGER PRIMARY KEY,
             usuario TEXT NOT NULL,
@@ -158,6 +170,24 @@ function createDatabase() {
     if (!interviewColumns.some((column) => column.name === "status")) {
         database.exec("ALTER TABLE entrevistas ADD COLUMN status TEXT NOT NULL DEFAULT 'agendada'");
     }
+    if (!interviewColumns.some((column) => column.name === "checklist_snapshot")) {
+        database.exec("ALTER TABLE entrevistas ADD COLUMN checklist_snapshot TEXT NOT NULL DEFAULT '[]'");
+    }
+    if (!interviewColumns.some((column) => column.name === "questionario_snapshot")) {
+        database.exec("ALTER TABLE entrevistas ADD COLUMN questionario_snapshot TEXT NOT NULL DEFAULT '[]'");
+    }
+    if (!interviewColumns.some((column) => column.name === "checklist_respostas")) {
+        database.exec("ALTER TABLE entrevistas ADD COLUMN checklist_respostas TEXT NOT NULL DEFAULT '{}'");
+    }
+    if (!interviewColumns.some((column) => column.name === "questionario_respostas")) {
+        database.exec("ALTER TABLE entrevistas ADD COLUMN questionario_respostas TEXT NOT NULL DEFAULT '{}'");
+    }
+    if (!interviewColumns.some((column) => column.name === "iniciado_em")) {
+        database.exec("ALTER TABLE entrevistas ADD COLUMN iniciado_em TEXT");
+    }
+    if (!interviewColumns.some((column) => column.name === "finalizada_em")) {
+        database.exec("ALTER TABLE entrevistas ADD COLUMN finalizada_em TEXT");
+    }
     database.exec("CREATE INDEX IF NOT EXISTS idx_entrevistas_candidatura_status ON entrevistas(candidatura_id, status)");
 
     const applicationColumns = database.prepare("PRAGMA table_info(candidaturas)").all();
@@ -172,6 +202,14 @@ function createDatabase() {
     }
     if (!applicationColumns.some((column) => column.name === "motivo_rejeicao")) {
         database.exec("ALTER TABLE candidaturas ADD COLUMN motivo_rejeicao TEXT NOT NULL DEFAULT ''");
+    }
+
+    const vacancyColumns = database.prepare("PRAGMA table_info(vagas)").all();
+    if (!vacancyColumns.some((column) => column.name === "checklist_template_ids")) {
+        database.exec("ALTER TABLE vagas ADD COLUMN checklist_template_ids TEXT NOT NULL DEFAULT '[]'");
+    }
+    if (!vacancyColumns.some((column) => column.name === "interview_question_template_ids")) {
+        database.exec("ALTER TABLE vagas ADD COLUMN interview_question_template_ids TEXT NOT NULL DEFAULT '[]'");
     }
     return database;
 }
@@ -879,6 +917,163 @@ async function startServer() {
         });
     });
 
+    app.get("/api/admin/checklists", requireAdmin, (request, response) => {
+        const rows = database.prepare("SELECT id,titulo,itens,criada_em FROM checklist_templates ORDER BY criada_em DESC, id DESC").all();
+        response.json({
+            checklists: rows.map(row => ({
+                ...row,
+                vaga_checklist_template_ids: JSON.parse(row.vaga_checklist_template_ids || "[]"),
+                vaga_interview_question_template_ids: JSON.parse(row.vaga_interview_question_template_ids || "[]"),
+                itens: JSON.parse(row.itens || "[]"),
+            })),
+        });
+    });
+
+    app.post("/api/admin/checklists", requireAdmin, express.json({ limit: "100kb" }), (request, response) => {
+        const b = request.body || {};
+        const titulo = getTextField(b, "titulo", 150);
+        const itens = Array.isArray(b.itens) ? b.itens : [];
+        if (!titulo || itens.length < 1 || itens.length > 100
+            || itens.some(item => !item || typeof item.descricao !== "string"
+                || !item.descricao.trim() || item.descricao.trim().length > 500)) {
+            response.status(400).json({ error: "Informe o título e ao menos uma descrição válida no checklist." });
+            return;
+        }
+        const normalizedItems = itens.map(item => ({ descricao: item.descricao.trim() }));
+        const result = database.prepare(
+            "INSERT INTO checklist_templates (titulo,itens) VALUES (?,?)",
+        ).run(titulo, JSON.stringify(normalizedItems));
+        registerAdminLog(database, request.adminSession, "Cadastro", "Checklist", Number(result.lastInsertRowid), `Checklist "${titulo}" cadastrado.`);
+        response.status(201).json({ id: Number(result.lastInsertRowid), message: "Checklist cadastrado." });
+    });
+
+    app.put("/api/admin/checklists/:id", requireAdmin, express.json({ limit: "100kb" }), (request, response) => {
+        const id = Number(request.params.id);
+        const b = request.body || {};
+        const titulo = getTextField(b, "titulo", 150);
+        const itens = Array.isArray(b.itens) ? b.itens : [];
+        if (!Number.isSafeInteger(id) || id < 1) {
+            response.status(400).json({ error: "Checklist inválido." });
+            return;
+        }
+        if (!titulo || itens.length < 1 || itens.length > 100
+            || itens.some(item => !item || typeof item.descricao !== "string"
+                || !item.descricao.trim() || item.descricao.trim().length > 500)) {
+            response.status(400).json({ error: "Informe o título e ao menos uma descrição válida no checklist." });
+            return;
+        }
+        const target = database.prepare("SELECT id,titulo FROM checklist_templates WHERE id=?").get(id);
+        if (!target) {
+            response.status(404).json({ error: "Checklist não encontrado." });
+            return;
+        }
+        const normalizedItems = itens.map(item => ({ descricao: item.descricao.trim() }));
+        database.prepare("UPDATE checklist_templates SET titulo=?,itens=? WHERE id=?")
+            .run(titulo, JSON.stringify(normalizedItems), id);
+        registerAdminLog(database, request.adminSession, "Alteração", "Checklist", id, `Checklist "${target.titulo}" alterado para "${titulo}".`);
+        response.json({ message: "Checklist atualizado." });
+    });
+
+    app.delete("/api/admin/checklists/:id", requireAdmin, (request, response) => {
+        const id = Number(request.params.id);
+        if (!Number.isSafeInteger(id) || id < 1) {
+            response.status(400).json({ error: "Checklist inválido." });
+            return;
+        }
+        const target = database.prepare("SELECT id,titulo FROM checklist_templates WHERE id=?").get(id);
+        if (!target) {
+            response.status(404).json({ error: "Checklist não encontrado." });
+            return;
+        }
+        database.prepare("DELETE FROM checklist_templates WHERE id=?").run(id);
+        registerAdminLog(database, request.adminSession, "Exclusão", "Checklist", id, `Checklist "${target.titulo}" excluído.`);
+        response.json({ message: "Checklist excluído." });
+    });
+
+    app.get("/api/admin/questionarios-entrevista", requireAdmin, (request, response) => {
+        const rows = database.prepare("SELECT id,titulo,perguntas,criada_em FROM interview_question_templates ORDER BY criada_em DESC, id DESC").all();
+        response.json({
+            questionarios: rows.map(row => ({
+                ...row,
+                perguntas: JSON.parse(row.perguntas || "[]"),
+            })),
+        });
+    });
+
+    app.post("/api/admin/questionarios-entrevista", requireAdmin, express.json({ limit: "100kb" }), (request, response) => {
+        const b = request.body || {};
+        const titulo = getTextField(b, "titulo", 150);
+        const perguntas = Array.isArray(b.perguntas) ? b.perguntas : [];
+        if (!titulo || perguntas.length < 1 || perguntas.length > 30
+            || perguntas.some(question => !question || typeof question.pergunta !== "string"
+                || !question.pergunta.trim() || question.pergunta.length > 500
+                || !["discursiva", "multipla_escolha", "multipla_escolha_unica", "multipla_escolha_varias"].includes(question.tipo || "discursiva"))) {
+            response.status(400).json({ error: "Informe o título e ao menos uma pergunta válida." });
+            return;
+        }
+        const normalized = perguntas.map(question => ({
+            pergunta: question.pergunta.trim(),
+            tipo: question.tipo || "discursiva",
+            opcoes: Array.isArray(question.opcoes) ? question.opcoes : [],
+            respostas_corretas: Array.isArray(question.respostas_corretas) ? question.respostas_corretas : [],
+            obrigatoria: question.obrigatoria !== false,
+        }));
+        const result = database.prepare("INSERT INTO interview_question_templates (titulo,perguntas) VALUES (?,?)")
+            .run(titulo, JSON.stringify(normalized));
+        registerAdminLog(database, request.adminSession, "Cadastro", "Questionário de entrevista", Number(result.lastInsertRowid), `Questionário "${titulo}" cadastrado.`);
+        response.status(201).json({ id: Number(result.lastInsertRowid), message: "Questionário cadastrado." });
+    });
+
+    app.put("/api/admin/questionarios-entrevista/:id", requireAdmin, express.json({ limit: "100kb" }), (request, response) => {
+        const id = Number(request.params.id);
+        const b = request.body || {};
+        const titulo = getTextField(b, "titulo", 150);
+        const perguntas = Array.isArray(b.perguntas) ? b.perguntas : [];
+        if (!Number.isSafeInteger(id) || id < 1) {
+            response.status(400).json({ error: "Questionário inválido." });
+            return;
+        }
+        if (!titulo || perguntas.length < 1 || perguntas.length > 30
+            || perguntas.some(question => !question || typeof question.pergunta !== "string"
+                || !question.pergunta.trim() || question.pergunta.length > 500
+                || !["discursiva", "multipla_escolha", "multipla_escolha_unica", "multipla_escolha_varias"].includes(question.tipo || "discursiva"))) {
+            response.status(400).json({ error: "Informe o título e ao menos uma pergunta válida." });
+            return;
+        }
+        const target = database.prepare("SELECT id,titulo FROM interview_question_templates WHERE id=?").get(id);
+        if (!target) {
+            response.status(404).json({ error: "Questionário não encontrado." });
+            return;
+        }
+        const normalized = perguntas.map(question => ({
+            pergunta: question.pergunta.trim(),
+            tipo: question.tipo || "discursiva",
+            opcoes: Array.isArray(question.opcoes) ? question.opcoes : [],
+            respostas_corretas: Array.isArray(question.respostas_corretas) ? question.respostas_corretas : [],
+            obrigatoria: question.obrigatoria !== false,
+        }));
+        database.prepare("UPDATE interview_question_templates SET titulo=?,perguntas=? WHERE id=?")
+            .run(titulo, JSON.stringify(normalized), id);
+        registerAdminLog(database, request.adminSession, "Alteração", "Questionário de entrevista", id, `Questionário "${target.titulo}" alterado para "${titulo}".`);
+        response.json({ message: "Questionário atualizado." });
+    });
+
+    app.delete("/api/admin/questionarios-entrevista/:id", requireAdmin, (request, response) => {
+        const id = Number(request.params.id);
+        if (!Number.isSafeInteger(id) || id < 1) {
+            response.status(400).json({ error: "Questionário inválido." });
+            return;
+        }
+        const target = database.prepare("SELECT id,titulo FROM interview_question_templates WHERE id=?").get(id);
+        if (!target) {
+            response.status(404).json({ error: "Questionário não encontrado." });
+            return;
+        }
+        database.prepare("DELETE FROM interview_question_templates WHERE id=?").run(id);
+        registerAdminLog(database, request.adminSession, "Exclusão", "Questionário de entrevista", id, `Questionário "${target.titulo}" excluído.`);
+        response.json({ message: "Questionário excluído." });
+    });
+
     app.get("/api/admin/dashboard", requireAdmin, (request, response) => {
         database.prepare("UPDATE vagas SET status='encerrada' WHERE status='publicada' AND date(fim_inscricoes) < date('now','localtime')").run();
         const count = (sql) => database.prepare(sql).get().total;
@@ -902,7 +1097,12 @@ async function startServer() {
         database.prepare("UPDATE vagas SET status='encerrada' WHERE status='publicada' AND date(fim_inscricoes) < date('now','localtime')").run();
         const rows = database.prepare(`SELECT v.*, (SELECT COUNT(*) FROM candidaturas c WHERE c.vaga_id=v.id) AS candidaturas
             FROM vagas v ORDER BY v.id DESC`).all();
-        response.json({ vagas: rows.map(v => ({ ...v, questionario: JSON.parse(v.questionario || "[]") })) });
+        response.json({ vagas: rows.map(v => ({
+            ...v,
+            questionario: JSON.parse(v.questionario || "[]"),
+            checklist_template_ids: JSON.parse(v.checklist_template_ids || "[]"),
+            interview_question_template_ids: JSON.parse(v.interview_question_template_ids || "[]"),
+        })) });
     });
 
     app.post("/api/admin/vagas", requireAdmin, express.json({ limit: "100kb" }), (request, response) => {
@@ -911,6 +1111,12 @@ async function startServer() {
         const unidade = getTextField(b, "unidade", 40), setor = getTextField(b, "setor", 50);
         const inicio = getTextField(b, "inicio_inscricoes", 10), fim = getTextField(b, "fim_inscricoes", 10);
         const questionario = Array.isArray(b.questionario) ? b.questionario : [];
+        const checklistTemplateIds = Array.isArray(b.checklist_template_ids)
+            ? [...new Set(b.checklist_template_ids.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))]
+            : [];
+        const interviewQuestionTemplateIds = Array.isArray(b.interview_question_template_ids)
+            ? [...new Set(b.interview_question_template_ids.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))]
+            : [];
         if (!descricao || !cargo || !ALLOWED_UNITS.has(unidade) || !ALLOWED_SECTORS.has(setor)
             || !isCalendarDate(inicio) || !isCalendarDate(fim) || fim < inicio || questionario.length > 30
             || questionario.some(q => !q || typeof q.pergunta !== "string" || !q.pergunta.trim() || q.pergunta.length > 500
@@ -924,8 +1130,14 @@ async function startServer() {
                         || ((q.tipo === "multipla_escolha_unica" || q.tipo === "multipla_escolha") && (q.respostas_corretas || []).length > 1))))) {
             response.status(400).json({ error: "Confira os dados da vaga, as datas e as perguntas do questionário." }); return;
         }
-        const result = database.prepare(`INSERT INTO vagas (descricao,cargo,unidade,setor,inicio_inscricoes,fim_inscricoes,questionario,status)
-            VALUES (?,?,?,?,?,?,?,?)`).run(descricao, cargo, unidade, setor, inicio, fim, JSON.stringify(questionario), b.publicar ? "publicada" : "rascunho");
+        if (checklistTemplateIds.some(templateId => !database.prepare("SELECT id FROM checklist_templates WHERE id=?").get(templateId))
+            || interviewQuestionTemplateIds.some(templateId => !database.prepare("SELECT id FROM interview_question_templates WHERE id=?").get(templateId))) {
+            response.status(400).json({ error: "Um dos modelos selecionados para entrevista não existe." });
+            return;
+        }
+        const result = database.prepare(`INSERT INTO vagas (descricao,cargo,unidade,setor,inicio_inscricoes,fim_inscricoes,questionario,status,checklist_template_ids,interview_question_template_ids)
+            VALUES (?,?,?,?,?,?,?,?,?,?)`).run(descricao, cargo, unidade, setor, inicio, fim, JSON.stringify(questionario), b.publicar ? "publicada" : "rascunho",
+            JSON.stringify(checklistTemplateIds), JSON.stringify(interviewQuestionTemplateIds));
         response.status(201).json({ id: Number(result.lastInsertRowid), message: "Vaga cadastrada." });
     });
 
@@ -938,6 +1150,12 @@ async function startServer() {
         const inicio = getTextField(b, "inicio_inscricoes", 10);
         const fim = getTextField(b, "fim_inscricoes", 10);
         const questionario = Array.isArray(b.questionario) ? b.questionario : [];
+        const checklistTemplateIds = Array.isArray(b.checklist_template_ids)
+            ? [...new Set(b.checklist_template_ids.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))]
+            : [];
+        const interviewQuestionTemplateIds = Array.isArray(b.interview_question_template_ids)
+            ? [...new Set(b.interview_question_template_ids.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))]
+            : [];
         if (!descricao || !cargo || !ALLOWED_UNITS.has(unidade) || !ALLOWED_SECTORS.has(setor)
             || !isCalendarDate(inicio) || !isCalendarDate(fim) || fim < inicio || questionario.length > 30
             || questionario.some(q => !q || typeof q.pergunta !== "string" || !q.pergunta.trim() || q.pergunta.length > 500
@@ -950,6 +1168,11 @@ async function startServer() {
                             || q.respostas_corretas.some(answer => typeof answer !== "string" || !q.opcoes.includes(answer))))
                         || ((q.tipo === "multipla_escolha_unica" || q.tipo === "multipla_escolha") && (q.respostas_corretas || []).length > 1))))) {
             response.status(400).json({ error: "Confira os dados da vaga, as datas e as perguntas do questionário." }); return;
+        }
+        if (checklistTemplateIds.some(templateId => !database.prepare("SELECT id FROM checklist_templates WHERE id=?").get(templateId))
+            || interviewQuestionTemplateIds.some(templateId => !database.prepare("SELECT id FROM interview_question_templates WHERE id=?").get(templateId))) {
+            response.status(400).json({ error: "Um dos modelos selecionados para entrevista não existe." });
+            return;
         }
         const id = Number(request.params.id)
         if (!Number.isSafeInteger(id) || id < 1) {
@@ -965,8 +1188,9 @@ async function startServer() {
             return;
         }
         const status = b.publicar ? "publicada" : "rascunho";
-        database.prepare("UPDATE vagas SET descricao=?, cargo=?, unidade=?, setor=?, inicio_inscricoes=?, fim_inscricoes=?, questionario=?, status=? WHERE id=?")
-            .run(descricao, cargo, unidade, setor, inicio, fim, JSON.stringify(questionario), status, id);
+        database.prepare("UPDATE vagas SET descricao=?, cargo=?, unidade=?, setor=?, inicio_inscricoes=?, fim_inscricoes=?, questionario=?, status=?, checklist_template_ids=?, interview_question_template_ids=? WHERE id=?")
+            .run(descricao, cargo, unidade, setor, inicio, fim, JSON.stringify(questionario), status,
+                JSON.stringify(checklistTemplateIds), JSON.stringify(interviewQuestionTemplateIds), id);
         response.json({ message: "Vaga atualizada." });
     })
 
@@ -980,13 +1204,23 @@ async function startServer() {
 
     app.get("/api/admin/entrevistas", requireAdmin, (request, response) => {
         const rows = database.prepare(`SELECT e.*, c.nome, v.cargo AS vaga_cargo,
-            v.setor AS vaga_setor, v.unidade AS vaga_unidade
+            v.setor AS vaga_setor, v.unidade AS vaga_unidade,
+            v.checklist_template_ids AS vaga_checklist_template_ids,
+            v.interview_question_template_ids AS vaga_interview_question_template_ids
             FROM entrevistas e
             JOIN candidaturas c ON c.id=e.candidatura_id
             LEFT JOIN vagas v ON v.id=c.vaga_id
             WHERE e.status='agendada'
             ORDER BY e.data,e.hora`).all();
-        response.json({ entrevistas: rows });
+        response.json({
+            entrevistas: rows.map(row => ({
+                ...row,
+                checklist_snapshot: JSON.parse(row.checklist_snapshot || "[]"),
+                questionario_snapshot: JSON.parse(row.questionario_snapshot || "[]"),
+                checklist_respostas: JSON.parse(row.checklist_respostas || "{}"),
+                questionario_respostas: JSON.parse(row.questionario_respostas || "{}"),
+            })),
+        });
     });
 
     app.post("/api/admin/entrevistas", requireAdmin, express.json({ limit: "10kb" }), (request, response) => {
@@ -1002,11 +1236,87 @@ async function startServer() {
         response.status(201).json({ message: "Entrevista agendada." });
     });
 
-    app.patch("/api/admin/entrevistas/:id", requireAdmin, express.json({ limit: "10kb" }), (request, response) => {
+    app.patch("/api/admin/entrevistas/:id", requireAdmin, express.json({ limit: "100kb" }), (request, response) => {
         const id = Number(request.params.id), b = request.body || {};
         if (!Number.isSafeInteger(id)) { response.status(400).json({ error: "Entrevista inválida." }); return; }
         const current = database.prepare("SELECT * FROM entrevistas WHERE id=?").get(id);
         if (!current) { response.status(404).json({ error: "Entrevista não encontrada." }); return; }
+
+        if (b.action === "start" || b.action === "save" || b.action === "complete") {
+            if (b.action === "start") {
+                let checklistSnapshot = Array.isArray(b.checklist_snapshot) ? b.checklist_snapshot : null;
+                let questionarioSnapshot = Array.isArray(b.questionario_snapshot) ? b.questionario_snapshot : null;
+
+                if (!checklistSnapshot || !questionarioSnapshot) {
+                    const candidatura = database.prepare("SELECT vaga_id FROM candidaturas WHERE id=?").get(current.candidatura_id);
+                    const vacancy = candidatura?.vaga_id
+                        ? database.prepare("SELECT checklist_template_ids,interview_question_template_ids FROM vagas WHERE id=?").get(candidatura.vaga_id)
+                        : null;
+                    const checklistIds = vacancy ? JSON.parse(vacancy.checklist_template_ids || "[]") : [];
+                    const questionIds = vacancy ? JSON.parse(vacancy.interview_question_template_ids || "[]") : [];
+
+                    checklistSnapshot = checklistIds.map(templateId => {
+                        const template = database.prepare("SELECT id,titulo,itens FROM checklist_templates WHERE id=?").get(templateId);
+                        if (!template) return null;
+                        return {
+                            id: template.id,
+                            titulo: template.titulo,
+                            itens: JSON.parse(template.itens || "[]").map(item => ({ descricao: item.descricao, marcado: false })),
+                        };
+                    }).filter(Boolean);
+
+                    questionarioSnapshot = questionIds.map(templateId => {
+                        const template = database.prepare("SELECT id,titulo,perguntas FROM interview_question_templates WHERE id=?").get(templateId);
+                        if (!template) return null;
+                        return {
+                            id: template.id,
+                            titulo: template.titulo,
+                            perguntas: JSON.parse(template.perguntas || "[]"),
+                        };
+                    }).filter(Boolean);
+                }
+
+                database.prepare(`
+                    UPDATE entrevistas
+                    SET checklist_snapshot=?, questionario_snapshot=?, checklist_respostas='{}',
+                        questionario_respostas='{}', iniciado_em=CURRENT_TIMESTAMP, finalizada_em=NULL
+                    WHERE id=?
+                `).run(JSON.stringify(checklistSnapshot), JSON.stringify(questionarioSnapshot), id);
+                registerAdminLog(database, request.adminSession, "Início", "Entrevista", id, `Entrevista #${id} iniciada para a candidatura #${current.candidatura_id}.`);
+                response.json({ message: "Entrevista iniciada.", iniciado: true }); return;
+            }
+
+            if (b.action === "save") {
+                const checklistSnapshot = Array.isArray(b.checklist_snapshot) ? b.checklist_snapshot : [];
+                const questionarioSnapshot = Array.isArray(b.questionario_snapshot) ? b.questionario_snapshot : [];
+                const checklistRespostas = b.checklist_respostas && typeof b.checklist_respostas === "object"
+                    ? b.checklist_respostas
+                    : JSON.parse(current.checklist_respostas || "{}");
+                const questionarioRespostas = b.questionario_respostas && typeof b.questionario_respostas === "object"
+                    ? b.questionario_respostas
+                    : JSON.parse(current.questionario_respostas || "{}");
+                database.prepare(`
+                    UPDATE entrevistas
+                    SET checklist_snapshot=?, questionario_snapshot=?, checklist_respostas=?,
+                        questionario_respostas=?
+                    WHERE id=?
+                `).run(JSON.stringify(checklistSnapshot), JSON.stringify(questionarioSnapshot),
+                    JSON.stringify(checklistRespostas), JSON.stringify(questionarioRespostas), id);
+                response.json({ message: "Andamento da entrevista salvo." }); return;
+            }
+
+            if (b.action === "complete") {
+                const checklistRespostas = b.checklist_respostas && typeof b.checklist_respostas === "object" ? b.checklist_respostas : {};
+                const questionarioRespostas = b.questionario_respostas && typeof b.questionario_respostas === "object" ? b.questionario_respostas : {};
+                database.prepare(`
+                    UPDATE entrevistas
+                    SET checklist_respostas=?, questionario_respostas=?, finalizada_em=CURRENT_TIMESTAMP
+                    WHERE id=?
+                `).run(JSON.stringify(checklistRespostas), JSON.stringify(questionarioRespostas), id);
+                registerAdminLog(database, request.adminSession, "Conclusão", "Entrevista", id, `Entrevista #${id} concluída.`);
+                response.json({ message: "Entrevista concluída." }); return;
+            }
+        }
         if (b.status === "cancelada") {
             const justificativa = typeof b.justificativa === "string" ? b.justificativa.trim() : "";
             if (justificativa.length < 3 || justificativa.length > 2000) { response.status(400).json({ error: "Informe uma justificativa para o cancelamento (de 3 a 2.000 caracteres)." }); return; }

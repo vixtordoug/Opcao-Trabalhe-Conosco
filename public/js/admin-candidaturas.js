@@ -56,7 +56,10 @@ function switchSection(name) {
   $('#page-subtitle').textContent = titles[name][1];
 
   if (name === 'inicio') loadDashboard();
-  if (name === 'vagas') loadVacancies();
+  if (name === 'vagas') {
+    loadVacancies();
+    loadInterviewModelOptions();
+  }
   if (name === 'candidaturas') { loadVacancyOptions(); loadApplications(); }
   if (name === 'entrevistas') loadInterviews();
   if (name === 'configuracao') { loadUsers(); if ($('#settings-logs-panel') && !$('#settings-logs-panel').hidden) loadLogs(); }
@@ -244,6 +247,249 @@ function renderUpcoming() {
 }
 
 // Renderiza a agenda completa com filtros locais, sem alterar os dados persistidos.
+async function openInterviewExecution(interview) {
+  const dialog = $('#interview-execution-dialog');
+  const checklistRoot = $('#interview-execution-checklists');
+  const questionRoot = $('#interview-execution-questions');
+
+  try {
+    const configRoot = $('#interview-model-config');
+    const [{ checklists }, { questionarios }] = await Promise.all([
+      json('/api/admin/checklists'),
+      json('/api/admin/questionarios-entrevista'),
+    ]);
+    configRoot.className = 'interview-model-config';
+    configRoot.replaceChildren();
+
+    const selectedChecklistIds = interview.iniciado_em
+      ? (interview.checklist_snapshot || []).map(item => item.id).filter(Boolean)
+      : (interview.vaga_checklist_template_ids || []);
+    const selectedQuestionIds = interview.iniciado_em
+      ? (interview.questionario_snapshot || []).map(item => item.id).filter(Boolean)
+      : (interview.vaga_interview_question_template_ids || []);
+
+    const checklistFieldset = document.createElement('fieldset');
+    const checklistLegend = document.createElement('legend');
+    checklistLegend.textContent = 'Checklists';
+    checklistFieldset.append(checklistLegend);
+    checklists.forEach(checklist => {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.name = 'execution_checklist';
+      input.value = String(checklist.id);
+      input.checked = selectedChecklistIds.map(Number).includes(checklist.id);
+      label.append(input, document.createTextNode(checklist.titulo));
+      checklistFieldset.append(label);
+    });
+    if (!checklists.length) checklistFieldset.append(document.createTextNode('Nenhum checklist cadastrado.'));
+
+    const questionFieldset = document.createElement('fieldset');
+    const questionLegend = document.createElement('legend');
+    questionLegend.textContent = 'Questionários';
+    questionFieldset.append(questionLegend);
+    questionarios.forEach(questionario => {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.name = 'execution_questionnaire';
+      input.value = String(questionario.id);
+      input.checked = selectedQuestionIds.map(Number).includes(questionario.id);
+      label.append(input, document.createTextNode(questionario.titulo));
+      questionFieldset.append(label);
+    });
+    if (!questionarios.length) questionFieldset.append(document.createTextNode('Nenhum questionário cadastrado.'));
+    configRoot.append(checklistFieldset, questionFieldset);
+
+    const buildSelectedSnapshots = () => ({
+      checklistSnapshot: $$('input[name="execution_checklist"]:checked', configRoot).map(input => {
+        const template = checklists.find(item => item.id === Number(input.value));
+        return template ? {
+          id: template.id,
+          titulo: template.titulo,
+          itens: template.itens.map(item => ({ descricao: item.descricao, marcado: false })),
+        } : null;
+      }).filter(Boolean),
+      questionarioSnapshot: $$('input[name="execution_questionnaire"]:checked', configRoot).map(input => {
+        const template = questionarios.find(item => item.id === Number(input.value));
+        return template ? {
+          id: template.id,
+          titulo: template.titulo,
+          perguntas: template.perguntas,
+        } : null;
+      }).filter(Boolean),
+    });
+
+    const applyModelSelection = async () => {
+      const snapshots = buildSelectedSnapshots();
+      await json(`/api/admin/entrevistas/${interview.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          action: interview.iniciado_em ? 'save' : 'start',
+          checklist_snapshot: snapshots.checklistSnapshot,
+          questionario_snapshot: snapshots.questionarioSnapshot,
+        }),
+      });
+      await fetchInterviews();
+      const refreshed = state.interviews.find(item => item.id === interview.id);
+      if (refreshed) openInterviewExecution(refreshed);
+    };
+
+    $$('input[name="execution_checklist"], input[name="execution_questionnaire"]', configRoot)
+      .forEach(input => input.addEventListener('change', applyModelSelection));
+
+    if (!interview.iniciado_em) {
+      const snapshots = buildSelectedSnapshots();
+      await json(`/api/admin/entrevistas/${interview.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          action: 'start',
+          checklist_snapshot: snapshots.checklistSnapshot,
+          questionario_snapshot: snapshots.questionarioSnapshot,
+        }),
+      });
+      await fetchInterviews();
+      interview = state.interviews.find(item => item.id === interview.id) || interview;
+    }
+
+    $('#interview-execution-candidate').textContent =
+      `${interview.nome} · ${formatDate(interview.data)} às ${interview.hora}`;
+    checklistRoot.replaceChildren();
+    questionRoot.replaceChildren();
+
+    const checklistResponses = interview.checklist_respostas || {};
+    const checklistSnapshots = Array.isArray(interview.checklist_snapshot)
+      ? interview.checklist_snapshot
+      : [];
+
+    if (!checklistSnapshots.length) {
+      const empty = document.createElement('p');
+      empty.textContent = 'Nenhum checklist configurado para esta entrevista.';
+      checklistRoot.append(empty);
+    } else {
+      checklistSnapshots.forEach((checklist, checklistIndex) => {
+        const group = document.createElement('div');
+        group.className = 'interview-execution-checklist';
+        const heading = document.createElement('h4');
+        heading.textContent = checklist.titulo;
+        group.append(heading);
+        (checklist.itens || []).forEach((item, itemIndex) => {
+          const label = document.createElement('label');
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.dataset.checklistIndex = String(checklistIndex);
+          checkbox.dataset.itemIndex = String(itemIndex);
+          checkbox.checked = Boolean(checklistResponses[`${checklistIndex}:${itemIndex}`] ?? item.marcado);
+          const description = document.createElement('span');
+          description.textContent = item.descricao;
+          label.append(checkbox, description);
+          group.append(label);
+        });
+        checklistRoot.append(group);
+      });
+    }
+
+    const questionResponses = interview.questionario_respostas || {};
+    const questionSnapshots = Array.isArray(interview.questionario_snapshot)
+      ? interview.questionario_snapshot
+      : [];
+
+    if (!questionSnapshots.length) {
+      const empty = document.createElement('p');
+      empty.textContent = 'Nenhum questionário configurado para esta entrevista.';
+      questionRoot.append(empty);
+    } else {
+      questionSnapshots.forEach((questionario, questionnaireIndex) => {
+        const heading = document.createElement('h4');
+        heading.textContent = questionario.titulo;
+        questionRoot.append(heading);
+
+        (questionario.perguntas || []).forEach((question, questionIndex) => {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'interview-execution-question';
+          wrapper.dataset.questionnaireIndex = String(questionnaireIndex);
+          wrapper.dataset.questionIndex = String(questionIndex);
+          const prompt = document.createElement('strong');
+          prompt.textContent = question.pergunta;
+          wrapper.append(prompt);
+
+          const existingAnswer = questionResponses[`${questionnaireIndex}:${questionIndex}`]
+            ?? question.resposta;
+
+          if (question.tipo === 'discursiva') {
+            const textarea = document.createElement('textarea');
+            textarea.rows = 3;
+            textarea.maxLength = 2000;
+            textarea.value = typeof existingAnswer === 'string' ? existingAnswer : '';
+            textarea.dataset.answerControl = 'text';
+            wrapper.append(textarea);
+          } else {
+            const options = document.createElement('div');
+            options.className = 'question-options';
+            const isMultiple = question.tipo === 'multipla_escolha_varias';
+            (question.opcoes || []).forEach((option, optionIndex) => {
+              const label = document.createElement('label');
+              const input = document.createElement('input');
+              input.type = isMultiple ? 'checkbox' : 'radio';
+              input.name = `interview-answer-${questionnaireIndex}-${questionIndex}`;
+              input.value = option;
+              input.dataset.answerControl = isMultiple ? 'multiple' : 'single';
+              if (isMultiple) {
+                input.checked = Array.isArray(existingAnswer) && existingAnswer.includes(option);
+              } else {
+                input.checked = existingAnswer === option;
+              }
+              label.append(input, document.createTextNode(option));
+              options.append(label);
+            });
+            wrapper.append(options);
+          }
+          questionRoot.append(wrapper);
+        });
+      });
+    }
+
+    dialog.dataset.interviewId = String(interview.id);
+    dialog.dataset.checklistSnapshot = JSON.stringify(checklistSnapshots);
+    dialog.dataset.questionarioSnapshot = JSON.stringify(questionSnapshots);
+    if (typeof dialog.showModal === 'function') {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+  } catch (error) {
+    message(error.message, true);
+  }
+}
+
+function collectInterviewExecution() {
+  const checklistResponses = {};
+  $$('#interview-execution-checklists input[type="checkbox"]').forEach(input => {
+    checklistResponses[`${input.dataset.checklistIndex}:${input.dataset.itemIndex}`] = input.checked;
+  });
+
+  const questionarioRespostas = {};
+  $$('.interview-execution-question').forEach(wrapper => {
+    const key = `${wrapper.dataset.questionnaireIndex}:${wrapper.dataset.questionIndex}`;
+    const text = $('.interview-execution-question textarea', wrapper);
+    if (text) {
+      questionarioRespostas[key] = text.value.trim();
+      return;
+    }
+    const checked = $$('input:checked', wrapper);
+    const multiple = checked.length > 1 || checked[0]?.type === 'checkbox';
+    if (multiple) {
+      questionarioRespostas[key] = checked.map(input => input.value);
+    } else if (checked.length) {
+      questionarioRespostas[key] = checked[0].value;
+    } else {
+      questionarioRespostas[key] = '';
+    }
+  });
+
+  return { checklistResponses, questionarioRespostas };
+}
+
 function renderInterviewsList() {
   const root = $('#interviews-list');
   const messageElement = $('#interviews-results-message');
@@ -283,7 +529,14 @@ function renderInterviewsList() {
     details.textContent = `Vaga: ${interview.vaga_cargo || 'Candidatura Geral'} · Unidade: ${unitNames[interview.unidade] || interview.unidade}`;
     const id = document.createElement('small');
     id.textContent = `Entrevista #${interview.id} · Candidatura #${interview.candidatura_id}`;
-    card.append(header, details, id);
+    const start = document.createElement('button');
+    start.type = 'button';
+    start.className = 'button-secondary';
+    start.textContent = interview.iniciado_em
+      ? (interview.finalizada_em ? 'Ver entrevista' : 'Continuar entrevista')
+      : 'Iniciar entrevista';
+    start.addEventListener('click', () => openInterviewExecution(interview));
+    card.append(header, details, id, start);
     root.append(card);
   });
 }
@@ -334,8 +587,214 @@ $('#interview-filters').addEventListener('submit', event => {
 });
 $('#interview-filters').addEventListener('reset', () => setTimeout(renderInterviewsList, 0));
 
+function resetChecklistForm() {
+  const form = $('#checklist-form');
+  form.reset();
+  delete form.dataset.editingId;
+  $('#checklist-items').replaceChildren();
+  addChecklistItem();
+  form.hidden = true;
+  $('#checklist-list-view').hidden = false;
+}
+
+function showChecklistEditor(checklist = null) {
+  const form = $('#checklist-form');
+  form.reset();
+  delete form.dataset.editingId;
+  $('#checklist-items').replaceChildren();
+
+  if (checklist) {
+    form.dataset.editingId = String(checklist.id);
+    form.elements.titulo.value = checklist.titulo;
+    checklist.itens.forEach(item => addChecklistItem(item.descricao));
+    $('#checklist-editor-title').textContent = 'Editar checklist';
+  } else {
+    addChecklistItem();
+    $('#checklist-editor-title').textContent = 'Novo checklist';
+  }
+
+  $('#checklist-list-view').hidden = true;
+  form.hidden = false;
+  form.elements.titulo.focus();
+}
+
+function addChecklistItem(description = '') {
+  const row = document.createElement('div');
+  row.className = 'checklist-item-row';
+
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.disabled = true;
+  checkbox.setAttribute('aria-label', 'Exemplo de checkbox do checklist');
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'checklist-item-description';
+  input.maxLength = 500;
+  input.required = true;
+  input.placeholder = 'Descrição da verificação';
+  input.value = description;
+
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'button-secondary';
+  remove.textContent = 'Remover';
+  remove.addEventListener('click', () => {
+    row.remove();
+  });
+
+  row.append(checkbox, input, remove);
+  $('#checklist-items').append(row);
+}
+
+async function loadChecklistTemplates() {
+  const root = $('#checklist-template-list');
+  root.replaceChildren();
+
+  try {
+    const { checklists } = await json('/api/admin/checklists');
+    if (!checklists.length) {
+      root.textContent = 'Nenhum checklist cadastrado.';
+      return;
+    }
+
+    checklists.forEach(checklist => {
+      const card = document.createElement('article');
+      card.className = 'checklist-template-card';
+
+      const info = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = checklist.titulo;
+      const count = document.createElement('small');
+      count.textContent = `${checklist.itens.length} item(ns)`;
+      info.append(title, count);
+
+      const actions = document.createElement('div');
+      actions.className = 'checklist-template-actions';
+
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'button-secondary';
+      edit.textContent = 'Editar';
+      edit.addEventListener('click', () => {
+        showChecklistEditor(checklist);
+      });
+
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'button-secondary';
+      remove.textContent = 'Excluir';
+      remove.addEventListener('click', async () => {
+        if (!confirm(`Excluir o checklist "${checklist.titulo}"?`)) return;
+        try {
+          await json(`/api/admin/checklists/${checklist.id}`, { method: 'DELETE' });
+          resetChecklistForm();
+          await loadChecklistTemplates();
+          message('Checklist excluído.');
+        } catch (error) {
+          message(error.message, true);
+        }
+      });
+
+      actions.append(edit, remove);
+      card.append(info, actions);
+      root.append(card);
+    });
+  } catch (error) {
+    root.textContent = error.message;
+  }
+}
+
+function resetInterviewQuestionForm() {
+  const form = $('#interview-question-form');
+  form.reset();
+  delete form.dataset.editingId;
+  $('#interview-question-list').replaceChildren();
+  addQuestion({}, $('#interview-question-list'));
+  form.hidden = true;
+  $('#interview-question-list-view').hidden = false;
+}
+
+function showInterviewQuestionEditor(questionario = null) {
+  const form = $('#interview-question-form');
+  form.reset();
+  delete form.dataset.editingId;
+  const list = $('#interview-question-list');
+  list.replaceChildren();
+
+  if (questionario) {
+    form.dataset.editingId = String(questionario.id);
+    form.elements.titulo.value = questionario.titulo;
+    questionario.perguntas.forEach(question => addQuestion(question, list));
+    $('#interview-question-editor-title').textContent = 'Editar questionário';
+  } else {
+    addQuestion({}, list);
+    $('#interview-question-editor-title').textContent = 'Novo questionário';
+  }
+
+  $('#interview-question-list-view').hidden = true;
+  form.hidden = false;
+  form.elements.titulo.focus();
+}
+
+async function loadInterviewQuestionTemplates() {
+  const root = $('#interview-question-template-list');
+  root.replaceChildren();
+
+  try {
+    const { questionarios } = await json('/api/admin/questionarios-entrevista');
+    if (!questionarios.length) {
+      root.textContent = 'Nenhum questionário cadastrado.';
+      return;
+    }
+
+    questionarios.forEach(questionario => {
+      const card = document.createElement('article');
+      card.className = 'checklist-template-card';
+      const info = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = questionario.titulo;
+      const count = document.createElement('small');
+      count.textContent = `${questionario.perguntas.length} pergunta(s)`;
+      info.append(title, count);
+
+      const actions = document.createElement('div');
+      actions.className = 'checklist-template-actions';
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'button-secondary';
+      edit.textContent = 'Editar';
+      edit.addEventListener('click', () => {
+        showInterviewQuestionEditor(questionario);
+      });
+
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'button-secondary';
+      remove.textContent = 'Excluir';
+      remove.addEventListener('click', async () => {
+        if (!confirm(`Excluir o questionário "${questionario.titulo}"?`)) return;
+        try {
+          await json(`/api/admin/questionarios-entrevista/${questionario.id}`, { method: 'DELETE' });
+          resetInterviewQuestionForm();
+          await loadInterviewQuestionTemplates();
+          message('Questionário excluído.');
+        } catch (error) {
+          message(error.message, true);
+        }
+      });
+
+      actions.append(edit, remove);
+      card.append(info, actions);
+      root.append(card);
+    });
+  } catch (error) {
+    root.textContent = error.message;
+  }
+}
+
 // Constrói o editor de perguntas com alternativas individuais e gabarito exclusivo do administrador.
-function addQuestion(value = {}) {
+function addQuestion(value = {}, root = $('#question-list')) {
   const question = typeof value === 'string' ? { pergunta: value } : value;
   const row = document.createElement('section');
   row.className = 'question-row question-editor';
@@ -392,7 +851,7 @@ function addQuestion(value = {}) {
   remove.type = 'button';
   remove.className = 'button-secondary question-remove';
   remove.textContent = 'Remover pergunta';
-  remove.addEventListener('click', () => { row.remove(); refreshQuestionNumbers(); });
+  remove.addEventListener('click', () => { row.remove(); refreshQuestionNumbers(root); });
 
   const legacyCorrect = Array.isArray(question.respostas_corretas)
     ? question.respostas_corretas
@@ -473,14 +932,14 @@ function addQuestion(value = {}) {
 
   row.dataset.questionId = `q-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   row.append(heading, type, requiredLabel, optionsArea, remove);
-  $('#question-list').append(row);
+  root.append(row);
   optionsArea.hidden = type.value === 'discursiva';
   renderOptions();
-  refreshQuestionNumbers();
+  refreshQuestionNumbers(root);
 }
 
-function refreshQuestionNumbers() {
-  $$('.question-editor').forEach((row, index) => {
+function refreshQuestionNumbers(root = document) {
+  $$('.question-editor', root).forEach((row, index) => {
     const number = $('.question-number', row);
     if (number) number.textContent = `${index + 1}.`;
   });
@@ -510,6 +969,7 @@ $('#new-vacancy').addEventListener('click', () => {
   delete form.dataset.editingId;
   form.reset();
   $('#question-list').replaceChildren();
+  loadInterviewModelOptions();
   $('#vacancy-form-title').textContent = 'Cadastrar nova vaga';
   $('#new-vacancy').setAttribute('aria-expanded', 'true');
   if (typeof dialog.showModal === 'function') {
@@ -553,7 +1013,10 @@ $('#vacancy-form').addEventListener('submit', async event => {
       body: JSON.stringify({
         descricao: fd.get('descricao'), cargo: fd.get('cargo'), unidade: fd.get('unidade'), setor: fd.get('setor'),
         inicio_inscricoes: fd.get('inicio_inscricoes'), fim_inscricoes: fd.get('fim_inscricoes'),
-        questionario: questions, publicar: submitter?.value === 'publicar'
+        questionario: questions,
+        checklist_template_ids: $$('input[name="vacancy_checklist_template"]:checked').map(input => Number(input.value)),
+        interview_question_template_ids: $$('input[name="vacancy_interview_question_template"]:checked').map(input => Number(input.value)),
+        publicar: submitter?.value === 'publicar'
       })
     });
     message(
@@ -654,6 +1117,47 @@ async function deleteVacancy(id) {
   if (!confirm("Deseja continuar com a exclusão?")) { return; } try { await json(`/api/admin/vagas/${id}`, { method: 'DELETE' }); loadVacancies(); message('Vaga Excluída.') } catch (e) { message(e.message, true) }
 }
 //Envia ao backend a atualização de uma vaga com status "Rascunho"
+async function loadInterviewModelOptions(selectedChecklistIds = [], selectedQuestionIds = []) {
+  const checklistRoot = $('#vacancy-checklist-selection');
+  const questionRoot = $('#vacancy-question-template-selection');
+  checklistRoot.replaceChildren();
+  questionRoot.replaceChildren();
+
+  try {
+    const [{ checklists }, { questionarios }] = await Promise.all([
+      json('/api/admin/checklists'),
+      json('/api/admin/questionarios-entrevista'),
+    ]);
+
+    checklists.forEach(checklist => {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.name = 'vacancy_checklist_template';
+      input.value = String(checklist.id);
+      input.checked = selectedChecklistIds.map(Number).includes(checklist.id);
+      label.append(input, document.createTextNode(checklist.titulo));
+      checklistRoot.append(label);
+    });
+    if (!checklists.length) checklistRoot.textContent = 'Nenhum checklist cadastrado.';
+
+    questionarios.forEach(questionario => {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.name = 'vacancy_interview_question_template';
+      input.value = String(questionario.id);
+      input.checked = selectedQuestionIds.map(Number).includes(questionario.id);
+      label.append(input, document.createTextNode(questionario.titulo));
+      questionRoot.append(label);
+    });
+    if (!questionarios.length) questionRoot.textContent = 'Nenhum questionário cadastrado.';
+  } catch (error) {
+    checklistRoot.textContent = error.message;
+    questionRoot.textContent = error.message;
+  }
+}
+
 async function editVacancy(id) {
   const form = $('#vacancy-form');
   const dialog = $('#vacancy-dialog');
@@ -692,6 +1196,10 @@ async function editVacancy(id) {
   (Array.isArray(vacancy.questionario) ? vacancy.questionario : []).forEach(question => {
     addQuestion(question);
   });
+  await loadInterviewModelOptions(
+    vacancy.checklist_template_ids || [],
+    vacancy.interview_question_template_ids || [],
+  );
 }
 // Atualiza as opções do filtro por vaga sem perder a seleção atual.
 async function loadVacancyOptions() { try { const { vagas } = await json('/api/admin/vagas'); const select = $('#application-scope'); const current = select.value; select.replaceChildren(new Option('Todas as candidaturas', '')); vagas.forEach(v => select.add(new Option(v.cargo, v.id))); select.value = current; } catch (e) { message(e.message, true) } }
@@ -981,4 +1489,176 @@ $('#open-interview-filters')?.addEventListener('click', () => openFilterDialog(i
 $('#close-interview-filters')?.addEventListener('click', () => interviewFiltersDialog?.close());
 interviewFiltersDialog?.addEventListener('click', event => {
   if (event.target === interviewFiltersDialog) interviewFiltersDialog.close();
+});
+
+const interviewExecutionDialog = $('#interview-execution-dialog');
+$('#close-interview-execution')?.addEventListener('click', () => interviewExecutionDialog?.close());
+interviewExecutionDialog?.addEventListener('click', event => {
+  if (event.target === interviewExecutionDialog) interviewExecutionDialog.close();
+});
+$('#save-interview-progress')?.addEventListener('click', async () => {
+  const interviewId = interviewExecutionDialog?.dataset.interviewId;
+  if (!interviewId) return;
+  const collected = collectInterviewExecution();
+  try {
+    await json(`/api/admin/entrevistas/${interviewId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        action: 'save',
+        checklist_snapshot: JSON.parse(interviewExecutionDialog.dataset.checklistSnapshot || '[]'),
+        questionario_snapshot: JSON.parse(interviewExecutionDialog.dataset.questionarioSnapshot || '[]'),
+        checklist_respostas: collected.checklistResponses,
+        questionario_respostas: collected.questionarioRespostas,
+      }),
+    });
+    await fetchInterviews();
+    renderInterviewsList();
+    message('Andamento da entrevista salvo.');
+  } catch (error) {
+    message(error.message, true);
+  }
+});
+$('#complete-interview')?.addEventListener('click', async () => {
+  const interviewId = interviewExecutionDialog?.dataset.interviewId;
+  if (!interviewId) return;
+  const collected = collectInterviewExecution();
+  try {
+    await json(`/api/admin/entrevistas/${interviewId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        action: 'complete',
+        checklist_respostas: collected.checklistResponses,
+        questionario_respostas: collected.questionarioRespostas,
+      }),
+    });
+    interviewExecutionDialog.close();
+    await fetchInterviews();
+    renderInterviewsList();
+    message('Entrevista concluída.');
+  } catch (error) {
+    message(error.message, true);
+  }
+});
+
+const checklistManagementDialog = $('#checklist-management-dialog');
+$('#open-checklist-management')?.addEventListener('click', () => {
+  resetChecklistForm();
+  resetInterviewQuestionForm();
+  $('#interview-management-options').hidden = false;
+  $('#checklist-manager').hidden = true;
+  $('#interview-question-manager').hidden = true;
+  openFilterDialog(checklistManagementDialog);
+  loadChecklistTemplates();
+  loadInterviewQuestionTemplates();
+});
+$('#close-checklist-management')?.addEventListener('click', () => checklistManagementDialog?.close());
+checklistManagementDialog?.addEventListener('click', event => {
+  if (event.target === checklistManagementDialog) checklistManagementDialog.close();
+});
+$('#manage-checklists')?.addEventListener('click', () => {
+  $('#interview-management-options').hidden = true;
+  $('#checklist-manager').hidden = false;
+  $('#interview-question-manager').hidden = true;
+  resetChecklistForm();
+  loadChecklistTemplates();
+});
+$('#manage-interview-questionnaires')?.addEventListener('click', () => {
+  $('#interview-management-options').hidden = true;
+  $('#checklist-manager').hidden = true;
+  $('#interview-question-manager').hidden = false;
+  resetInterviewQuestionForm();
+  loadInterviewQuestionTemplates();
+});
+$('#new-checklist')?.addEventListener('click', () => showChecklistEditor());
+$('#new-interview-question')?.addEventListener('click', () => showInterviewQuestionEditor());
+$('#add-checklist-item')?.addEventListener('click', () => addChecklistItem());
+$('#cancel-checklist-edit')?.addEventListener('click', resetChecklistForm);
+$('#checklist-form')?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const titulo = form.elements.titulo.value.trim();
+  const itens = $$('.checklist-item-description', form).map(input => ({
+    descricao: input.value.trim(),
+  })).filter(item => item.descricao);
+
+  if (!titulo) {
+    message('Informe o título do checklist.', true);
+    form.elements.titulo.focus();
+    return;
+  }
+  if (!itens.length) {
+    message('Adicione ao menos um item ao checklist.', true);
+    addChecklistItem();
+    return;
+  }
+
+  const editingId = form.dataset.editingId;
+  try {
+    await json(editingId
+      ? `/api/admin/checklists/${editingId}`
+      : '/api/admin/checklists', {
+      method: editingId ? 'PUT' : 'POST',
+      body: JSON.stringify({ titulo, itens }),
+    });
+    message(editingId ? 'Checklist atualizado.' : 'Checklist cadastrado.');
+    resetChecklistForm();
+    await loadChecklistTemplates();
+  } catch (error) {
+    message(error.message, true);
+  }
+});
+
+$('#add-interview-question')?.addEventListener('click', () => {
+  addQuestion({}, $('#interview-question-list'));
+});
+$('#cancel-interview-question-edit')?.addEventListener('click', resetInterviewQuestionForm);
+$('#interview-question-form')?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const titulo = form.elements.titulo.value.trim();
+  const perguntas = $$('.question-editor', $('#interview-question-list')).map(row => {
+    const type = $('.question-type', row).value;
+    const options = $$('.question-option-item', row);
+    const correct = options.filter(item => $('.question-correct-answer', item).checked)
+      .map(item => $('.question-option-text', item).textContent);
+    return {
+      pergunta: $('input[type=text]', row).value.trim(),
+      tipo: type,
+      opcoes: type === 'discursiva' ? [] : options.map(item => $('.question-option-text', item).textContent),
+      respostas_corretas: correct,
+      obrigatoria: $('.question-required input', row).checked,
+    };
+  });
+
+  if (!titulo) {
+    message('Informe o título do questionário.', true);
+    form.elements.titulo.focus();
+    return;
+  }
+  if (!perguntas.length || perguntas.some(question => !question.pergunta)) {
+    message('Adicione ao menos uma pergunta válida.', true);
+    return;
+  }
+
+  const invalidChoice = perguntas.some(question => question.tipo !== 'discursiva'
+    && question.opcoes.length < 2);
+  if (invalidChoice) {
+    message('Cada pergunta de múltipla escolha precisa ter pelo menos duas alternativas.', true);
+    return;
+  }
+
+  const editingId = form.dataset.editingId;
+  try {
+    await json(editingId
+      ? `/api/admin/questionarios-entrevista/${editingId}`
+      : '/api/admin/questionarios-entrevista', {
+      method: editingId ? 'PUT' : 'POST',
+      body: JSON.stringify({ titulo, perguntas }),
+    });
+    message(editingId ? 'Questionário atualizado.' : 'Questionário cadastrado.');
+    resetInterviewQuestionForm();
+    await loadInterviewQuestionTemplates();
+  } catch (error) {
+    message(error.message, true);
+  }
 });
