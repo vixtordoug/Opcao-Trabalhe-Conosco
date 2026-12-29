@@ -1,6 +1,7 @@
 /**
  * Controla o painel de recrutamento: navegação, indicadores, vagas, candidaturas, entrevistas, filtros e usuários.
  */
+
 // Atalhos para consultar um único elemento ou uma coleção de elementos no DOM.
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -326,7 +327,11 @@ $('#interviews-calendar-next').addEventListener('click', () => { state.month.set
 $('#refresh-dashboard').addEventListener('click', loadDashboard);
 $('#refresh-interviews').addEventListener('click', loadInterviews);
 $('#clear-interview-date').addEventListener('click', () => { state.selectedInterviewsDate = null; renderInterviewsCalendar(); renderInterviewsList(); });
-$('#interview-filters').addEventListener('submit', event => { event.preventDefault(); renderInterviewsList(); });
+$('#interview-filters').addEventListener('submit', event => {
+  event.preventDefault();
+  renderInterviewsList();
+  $('#interview-filters-dialog')?.close();
+});
 $('#interview-filters').addEventListener('reset', () => setTimeout(renderInterviewsList, 0));
 
 // Constrói o editor de perguntas com alternativas individuais e gabarito exclusivo do administrador.
@@ -486,12 +491,14 @@ $('#add-question').addEventListener('click', () => addQuestion());
 // Mantém o formulário de vaga recolhido e limpa os dados quando for descartado.
 function minimizeVacancyForm({ reset = true } = {}) {
   const form = $('#vacancy-form');
-  form.hidden = true;
+  const dialog = $('#vacancy-dialog');
+  if (dialog?.open) dialog.close();
   $('#new-vacancy').setAttribute('aria-expanded', 'false');
   if (reset) {
     form.reset();
     $('#question-list').replaceChildren();
     $('#vacancy-form-title').textContent = 'Cadastrar nova vaga';
+    delete form.dataset.editingId;
   }
 }
 
@@ -499,12 +506,17 @@ $('#new-vacancy').setAttribute('aria-controls', 'vacancy-form');
 $('#new-vacancy').setAttribute('aria-expanded', 'false');
 $('#new-vacancy').addEventListener('click', () => {
   const form = $('#vacancy-form');
+  const dialog = $('#vacancy-dialog');
+  delete form.dataset.editingId;
   form.reset();
   $('#question-list').replaceChildren();
   $('#vacancy-form-title').textContent = 'Cadastrar nova vaga';
-  form.hidden = false;
   $('#new-vacancy').setAttribute('aria-expanded', 'true');
-  form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (typeof dialog.showModal === 'function') {
+    dialog.showModal();
+  } else {
+    dialog.setAttribute('open', '');
+  }
 });
 $('#cancel-vacancy').addEventListener('click', () => minimizeVacancyForm());
 $('#vacancy-form').addEventListener('submit', async event => {
@@ -530,14 +542,27 @@ $('#vacancy-form').addEventListener('submit', async event => {
   const actionButtons = [...form.querySelectorAll('button[type="submit"]')];
   actionButtons.forEach(button => { button.disabled = true; });
   try {
-    await json('/api/admin/vagas', {
-      method: 'POST', body: JSON.stringify({
+    const editingId = form.dataset.editingId;
+    const method = editingId ? 'PUT' : 'POST';
+    const url = editingId
+      ? `/api/admin/vagas/${editingId}`
+      : '/api/admin/vagas';
+
+    await json(url, {
+      method,
+      body: JSON.stringify({
         descricao: fd.get('descricao'), cargo: fd.get('cargo'), unidade: fd.get('unidade'), setor: fd.get('setor'),
         inicio_inscricoes: fd.get('inicio_inscricoes'), fim_inscricoes: fd.get('fim_inscricoes'),
         questionario: questions, publicar: submitter?.value === 'publicar'
       })
     });
-    message(submitter?.value === 'publicar' ? 'Vaga publicada com sucesso.' : 'Vaga salva como rascunho.');
+    message(
+      submitter?.value === 'publicar'
+        ? 'Vaga publicada com sucesso.'
+        : editingId
+          ? 'Vaga atualizada como rascunho.'
+          : 'Vaga salva como rascunho.',
+    );
     minimizeVacancyForm();
     loadVacancies();
   } catch (error) {
@@ -587,11 +612,19 @@ async function loadVacancies() {
       actions.className = 'card-actions';
 
       if (v.status == 'rascunho') {
+        //Botão de Excluir vagas em Rascunho
         const delRascunho = document.createElement('button');
         delRascunho.className = 'button-secondary';
-        delRascunho.textContent = "Excluir Rascunho"
+        delRascunho.textContent = "Excluir"
         delRascunho.addEventListener('click', () => deleteVacancy(v.id))
         actions.append(delRascunho);
+
+        //Botão de editar vagas em Rascunho
+        const edit = document.createElement('button');
+        edit.className = 'button-secondary';
+        edit.textContent = "Editar"
+        edit.addEventListener('click', () => editVacancy(v.id))
+        actions.append(edit)
       }
 
       if (v.status !== 'encerrada') {
@@ -618,11 +651,168 @@ async function loadVacancies() {
 async function updateVacancyStatus(id, status) { try { await json(`/api/admin/vagas/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }); loadVacancies(); message('Status da vaga atualizado.') } catch (e) { message(e.message, true) } }
 //Envia ao backend a solicitação de exclusão de uma vaga em rascunho
 async function deleteVacancy(id) {
-  if (!confirm("Deseja continuar com a exclusão?")) { return; } try { await json(`/api/admin/vagas/${id}`, { method: 'DELETE' }); loadVacancies(); message('Vaga Excluída.') } catch (e) { message(e.message, true) }}
+  if (!confirm("Deseja continuar com a exclusão?")) { return; } try { await json(`/api/admin/vagas/${id}`, { method: 'DELETE' }); loadVacancies(); message('Vaga Excluída.') } catch (e) { message(e.message, true) }
+}
+//Envia ao backend a atualização de uma vaga com status "Rascunho"
+async function editVacancy(id) {
+  const form = $('#vacancy-form');
+  const dialog = $('#vacancy-dialog');
+  form.dataset.editingId = String(id);
+
+  $('#vacancy-form-title').textContent = 'Editar vaga';
+  if (typeof dialog.showModal === 'function') {
+    dialog.showModal();
+  } else {
+    dialog.setAttribute('open', '');
+  }
+
+  const { vagas } = await json('/api/admin/vagas');
+  const vacancy = vagas.find(v => v.id === id);
+
+  if (!vacancy) {
+    message('Vaga não encontrada.', true);
+    if (dialog?.open) dialog.close();
+    return;
+  }
+  const descricao = form.querySelector('[name="descricao"]');
+  const cargo = form.querySelector('[name="cargo"]');
+  const unidade = form.querySelector('[name="unidade"]');
+  const setor = form.querySelector('[name="setor"]');
+  const inicio_inscricoes = form.querySelector('[name="inicio_inscricoes"]');
+  const fim_inscricoes = form.querySelector('[name="fim_inscricoes"]');
+  const questionList = $('#question-list');
+  questionList.replaceChildren();
+
+  descricao.value = vacancy.descricao;
+  cargo.value = vacancy.cargo;
+  unidade.value = vacancy.unidade;
+  setor.value = vacancy.setor;
+  inicio_inscricoes.value = vacancy.inicio_inscricoes;
+  fim_inscricoes.value = vacancy.fim_inscricoes;
+  (Array.isArray(vacancy.questionario) ? vacancy.questionario : []).forEach(question => {
+    addQuestion(question);
+  });
+}
 // Atualiza as opções do filtro por vaga sem perder a seleção atual.
 async function loadVacancyOptions() { try { const { vagas } = await json('/api/admin/vagas'); const select = $('#application-scope'); const current = select.value; select.replaceChildren(new Option('Todas as candidaturas', '')); vagas.forEach(v => select.add(new Option(v.cargo, v.id))); select.value = current; } catch (e) { message(e.message, true) } }
 // Gera um par rótulo/valor usado na ficha resumida de uma candidatura.
 function field(label, value) { const div = document.createElement('div'); div.className = 'application-field'; const l = document.createElement('span'); l.className = 'application-label'; l.textContent = label; const v = document.createElement('span'); v.textContent = value || '—'; div.append(l, v); return div }
+
+function openRejectionDialog(app, select, statusElement) {
+  const dialog = $('#rejection-dialog');
+  const form = $('#rejection-form');
+  const reason = $('#rejection-reason');
+  dialog.dataset.candidateId = String(app.id);
+  dialog.dataset.oldStatus = app.status || 'nao_avaliada';
+  $('#rejection-dialog-candidate').textContent = app.nome;
+  reason.value = app.motivo_rejeicao || '';
+
+  const cancel = () => {
+    select.value = app.status || 'nao_avaliada';
+    if (dialog?.open) dialog.close();
+  };
+
+  $('#rejection-dialog-close').onclick = cancel;
+  $('#rejection-dialog-cancel').onclick = cancel;
+  dialog.oncancel = event => {
+    event.preventDefault();
+    cancel();
+  };
+
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const motivo = reason.value.trim();
+    if (motivo.length < 3) {
+      message('Informe um motivo com pelo menos 3 caracteres.', true);
+      reason.focus();
+      return;
+    }
+
+    try {
+      await json(`/api/admin/candidaturas/${app.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'rejeitada', motivo }),
+      });
+      app.status = 'rejeitada';
+      app.motivo_rejeicao = motivo;
+      select.value = 'rejeitada';
+      statusElement.textContent = `Rejeitada: ${motivo}`;
+      statusElement.className = 'status-badge rejeitada';
+      dialog.close();
+      message('Candidatura rejeitada.');
+    } catch (error) {
+      cancel();
+      message(error.message, true);
+    }
+  };
+
+  if (typeof dialog.showModal === 'function') {
+    dialog.showModal();
+  } else {
+    dialog.setAttribute('open', '');
+  }
+  reason.focus();
+}
+
+function openAnswersDialog(app) {
+  const dialog = $('#answers-dialog');
+  if (!dialog) return;
+
+  let data = {};
+  let questions = [];
+  try { data = JSON.parse(app.respostas_questionario || '{}'); } catch { }
+  try { questions = JSON.parse(app.vaga_questionario || '[]'); } catch { }
+
+  $('#answers-dialog-candidate').textContent = app.nome;
+  const content = $('#answers-dialog-content');
+  content.replaceChildren();
+
+  const entries = Object.entries(data);
+  if (!entries.length) {
+    const empty = document.createElement('p');
+    empty.className = 'answers-empty';
+    empty.textContent = 'Esta candidatura não possui respostas adicionais de questionário.';
+    content.append(empty);
+  } else {
+    entries.forEach(([prompt, answer]) => {
+      const question = questions.find(item => item.pergunta === prompt);
+      const choices = Array.isArray(question?.opcoes) ? question.opcoes : [];
+      const correct = Array.isArray(question?.respostas_corretas)
+        ? question.respostas_corretas
+        : (question?.resposta_correta ? [question.resposta_correta] : []);
+      const answerText = Array.isArray(answer) ? answer.join(', ') : (answer || '—');
+      const correctText = correct.length
+        ? correct.map(item => typeof item === 'number' ? choices[item] : item).filter(Boolean).join(', ')
+        : 'Gabarito não definido';
+
+      const item = document.createElement('article');
+      item.className = 'answer-item';
+      const title = document.createElement('h3');
+      title.textContent = prompt;
+      const candidateAnswer = document.createElement('p');
+      candidateAnswer.append(document.createTextNode('Resposta do candidato: '));
+      const candidateValue = document.createElement('strong');
+      candidateValue.textContent = String(answerText);
+      candidateAnswer.append(candidateValue);
+      const correctAnswer = document.createElement('p');
+      correctAnswer.append(document.createTextNode('Resposta correta: '));
+      const correctValue = document.createElement('strong');
+      correctValue.textContent = question?.tipo === 'discursiva'
+        ? 'Não se aplica'
+        : (correctText || '—');
+      correctAnswer.append(correctValue);
+      item.append(title, candidateAnswer, correctAnswer);
+      content.append(item);
+    });
+  }
+
+  if (typeof dialog.showModal === 'function') {
+    dialog.showModal();
+  } else {
+    dialog.setAttribute('open', '');
+  }
+}
+
 // Renderiza as informações e ações disponíveis para uma candidatura.
 function applicationCard(app) {
   const card = document.createElement('article');
@@ -632,7 +822,10 @@ function applicationCard(app) {
   const title = document.createElement('h3'); title.textContent = app.nome;
   const date = document.createElement('time'); date.textContent = `Recebida em ${formatDate(app.criada_em)}`;
   head.append(title, date);
-  const status = document.createElement('span'); status.className = `status-badge ${app.status || 'nao_avaliada'}`; status.textContent = statusNames[app.status] || 'Não avaliada';
+  const status = document.createElement('span'); status.className = `status-badge ${app.status || 'nao_avaliada'}`;
+  status.textContent = app.status === 'rejeitada' && app.motivo_rejeicao
+    ? `Rejeitada: ${app.motivo_rejeicao}`
+    : (statusNames[app.status] || 'Não avaliada');
   const fields = document.createElement('div'); fields.className = 'application-fields';
   fields.append(field('Vaga', app.vaga_cargo || 'Candidatura Geral'), field('E-mail', app.email), field('Telefone', app.telefone), field('Cidade', app.cidade_residencia), field('Unidade', unitNames[app.unidade_preferencia] || app.unidade_preferencia), field('Setor', sectorNames[app.setor_preferencia] || app.setor_preferencia));
   const summary = document.createElement('p'); summary.className = 'application-resume'; summary.textContent = app.resumo_profissional;
@@ -640,9 +833,29 @@ function applicationCard(app) {
   const viewResume = document.createElement('a'); viewResume.className = 'button-download'; viewResume.href = `/api/admin/candidaturas/${app.id}/curriculo/visualizar`; viewResume.textContent = 'Visualizar currículo'; viewResume.setAttribute('target', '_blank'); viewResume.setAttribute('rel', 'noopener')
   const select = document.createElement('select'); select.setAttribute('aria-label', `Status de ${app.nome}`);
   Object.entries(statusNames).forEach(([key, label]) => select.add(new Option(label, key))); select.value = app.status || 'nao_avaliada';
-  select.addEventListener('change', async () => { try { await json(`/api/admin/candidaturas/${app.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: select.value }) }); status.textContent = statusNames[select.value]; status.className = `status-badge ${select.value}`; message('Avaliação atualizada.'); } catch (e) { message(e.message, true); } });
+  select.addEventListener('change', async () => {
+    if (select.value === 'rejeitada') {
+      openRejectionDialog(app, select, status);
+      return;
+    }
+
+    try {
+      await json(`/api/admin/candidaturas/${app.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: select.value }),
+      });
+      app.status = select.value;
+      app.motivo_rejeicao = '';
+      status.textContent = statusNames[select.value];
+      status.className = `status-badge ${select.value}`;
+      message('Avaliação atualizada.');
+    } catch (e) {
+      select.value = app.status || 'nao_avaliada';
+      message(e.message, true);
+    }
+  });
   const answers = document.createElement('button'); answers.type = 'button'; answers.className = 'button-secondary'; answers.textContent = 'Ver respostas';
-  answers.addEventListener('click', () => { let data = {}, questions = []; try { data = JSON.parse(app.respostas_questionario || '{}'); } catch { } try { questions = JSON.parse(app.vaga_questionario || '[]'); } catch { } const entries = Object.entries(data); const report = entries.length ? entries.map(([prompt, answer]) => { const question = questions.find(item => item.pergunta === prompt); const choices = Array.isArray(question?.opcoes) ? question.opcoes : []; const correct = Array.isArray(question?.respostas_corretas) ? question.respostas_corretas : (question?.resposta_correta ? [question.resposta_correta] : []); const answerText = Array.isArray(answer) ? answer.join(', ') : answer; const correctText = correct.length ? correct.map(item => typeof item === 'number' ? choices[item] : item).filter(Boolean).join(', ') : 'Gabarito não definido'; return `${prompt}\nResposta do candidato: ${answerText || '—'}\nResposta correta: ${question?.tipo === 'discursiva' ? 'Não se aplica' : correctText}` }).join('\n\n') : 'Esta candidatura não possui respostas adicionais de questionário.'; alert(report); });
+  answers.addEventListener('click', () => openAnswersDialog(app));
   const interview = document.createElement('button'); interview.type = 'button'; interview.className = 'button-secondary';
   const hasActiveInterview = Boolean(app.entrevista_id);
   interview.textContent = hasActiveInterview ? 'Alterar entrevista' : 'Marcar entrevista';
@@ -692,7 +905,7 @@ function openInterviewForm(app, interview = null) {
 // Busca candidaturas com paginação e aplica os filtros selecionados na tela.
 // Consulta a API de candidaturas, atualiza resultados e controla a paginação.
 async function loadApplications() { const root = $('#applications-list'), msg = $('#results-message'); root.replaceChildren(); msg.textContent = 'Carregando...'; const params = new URLSearchParams(new FormData($('#filters-form'))); params.set('page', String(state.page)); if ($('#application-scope').value) params.set('vagaId', $('#application-scope').value); if ($('#application-status').value) params.set('status', $('#application-status').value); try { const result = await json(`/api/admin/candidaturas?${params}`); let rows = result.candidaturas; if ($('#application-status').value) rows = rows.filter(r => (r.status || 'nao_avaliada') === $('#application-status').value); $('#results-count').textContent = `${result.total} candidatura(s)`; $('#page-status').textContent = `Página ${result.page} de ${result.totalPages || 1}`; $('#previous-page').disabled = result.page <= 1; $('#next-page').disabled = result.page >= result.totalPages; rows.forEach(app => root.append(applicationCard(app))); msg.textContent = rows.length ? '' : 'Nenhuma candidatura encontrada.'; state.totalPages = result.totalPages } catch (e) { msg.textContent = ''; message(e.message, true) } }
-$('#load-applications').addEventListener('click', () => { state.page = 1; loadApplications() }); $('#application-scope').addEventListener('change', () => { state.page = 1; loadApplications() }); $('#application-status').addEventListener('change', () => { state.page = 1; loadApplications() }); $('#filters-form').addEventListener('submit', e => { e.preventDefault(); state.page = 1; loadApplications() }); $('#filters-form').addEventListener('reset', () => { state.page = 1; setTimeout(loadApplications, 0) }); $('#previous-page').addEventListener('click', () => { if (state.page > 1) { state.page--; loadApplications() } }); $('#next-page').addEventListener('click', () => { if (state.page < state.totalPages) { state.page++; loadApplications() } });
+$('#load-applications').addEventListener('click', () => { state.page = 1; loadApplications() }); $('#application-scope').addEventListener('change', () => { state.page = 1; loadApplications() }); $('#application-status').addEventListener('change', () => { state.page = 1; loadApplications() }); $('#filters-form').addEventListener('submit', e => { e.preventDefault(); state.page = 1; loadApplications(); $('#candidate-filters-dialog')?.close(); }); $('#filters-form').addEventListener('reset', () => { state.page = 1; setTimeout(loadApplications, 0) }); $('#previous-page').addEventListener('click', () => { if (state.page > 1) { state.page--; loadApplications() } }); $('#next-page').addEventListener('click', () => { if (state.page < state.totalPages) { state.page++; loadApplications() } });
 $('#user-form').addEventListener('submit', async e => { e.preventDefault(); const form = e.currentTarget, fd = new FormData(form); $('#user-submit').disabled = true; try { const result = await json('/api/admin/usuarios', { method: 'POST', body: JSON.stringify({ nome: fd.get('nome'), cpf: fd.get('cpf'), password: fd.get('password'), isAdmin: fd.get('isAdmin') === 'on' }) }); message(result.message || 'Usuário cadastrado com sucesso.'); form.reset(); loadUsers() } catch (err) { message(err.message, true) } finally { $('#user-submit').disabled = false } });
 // Busca e exibe usuários administrativos quando a permissão permite.
 async function loadUsers() { if (!state.canManageUsers) return; try { const { usuarios } = await json('/api/admin/usuarios'); const root = $('#users-list'); root.replaceChildren(); usuarios.forEach(u => { const row = document.createElement('div'); row.className = 'user-row'; const name = document.createElement('strong'); name.textContent = u.nome; const role = document.createElement('span'); role.textContent = u.is_admin ? 'Administrador' : 'Usuário'; const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button-secondary'; remove.textContent = 'Remover'; remove.addEventListener('click', async () => { if (!confirm(`Remover o acesso de ${u.nome}?`)) return; try { await json(`/api/admin/usuarios/${u.id}`, { method: 'DELETE' }); loadUsers() } catch (e) { message(e.message, true) } }); row.append(name, role, remove); root.append(row) }) } catch (e) { $('#users-list').textContent = e.message } }
@@ -720,11 +933,52 @@ $('#logout-button').addEventListener('click', async e => { e.currentTarget.disab
 async function init() { try { const session = await json('/api/admin/session'); $('#admin-username').textContent = session.username; state.canManageUsers = session.canManageUsers === true; $('#config-link').hidden = !state.canManageUsers; if (!state.canManageUsers) $('#section-configuracao').remove(); const section = location.hash.slice(1); switchSection(['inicio', 'vagas', 'candidaturas', 'entrevistas', 'configuracao'].includes(section) && (section !== 'configuracao' || state.canManageUsers) ? section : 'inicio') } catch (e) { location.replace('/admin') } }
 init();
 
-//Faz o filtro de Candidaturas ser ocultado e apresentado
-const filterToggle = document.querySelector('[aria-controls="filters-form"]');
-filterToggle.addEventListener("click", () => {
-  const formFilter = document.querySelector("#filters-form");
-  formFilter.toggleAttribute("hidden");
-  const buttonFiltersForm = document.querySelector("#button-filters-form");
-  buttonFiltersForm.setAttribute("aria-expanded", String(!formFilter.hidden));
-})
+const answersDialog = $('#answers-dialog');
+$('#answers-dialog-close')?.addEventListener('click', () => answersDialog?.close());
+answersDialog?.addEventListener('click', event => {
+  if (event.target === answersDialog) answersDialog.close();
+});
+
+const rejectionDialog = $('#rejection-dialog');
+rejectionDialog?.addEventListener('click', event => {
+  if (event.target !== rejectionDialog) return;
+  const card = $(`#applications-list [data-id="${rejectionDialog.dataset.candidateId}"]`);
+  const select = card?.querySelector('select');
+  if (select) select.value = rejectionDialog.dataset.oldStatus || 'nao_avaliada';
+  rejectionDialog.close();
+});
+
+const vacancyDialog = $('#vacancy-dialog');
+vacancyDialog?.addEventListener('click', event => {
+  if (event.target === vacancyDialog) minimizeVacancyForm();
+});
+
+function openFilterDialog(dialog) {
+  if (!dialog) return;
+  if (typeof dialog.showModal === 'function') {
+    dialog.showModal();
+  } else {
+    dialog.setAttribute('open', '');
+  }
+}
+
+const candidateFiltersDialog = $('#candidate-filters-dialog');
+$('#open-candidate-filters')?.addEventListener('click', () => openFilterDialog(candidateFiltersDialog));
+$('#close-candidate-filters')?.addEventListener('click', () => candidateFiltersDialog?.close());
+candidateFiltersDialog?.addEventListener('click', event => {
+  if (event.target === candidateFiltersDialog) candidateFiltersDialog.close();
+});
+
+const interviewCalendarDialog = $('#interview-calendar-dialog');
+$('#open-interview-calendar')?.addEventListener('click', () => openFilterDialog(interviewCalendarDialog));
+$('#close-interview-calendar')?.addEventListener('click', () => interviewCalendarDialog?.close());
+interviewCalendarDialog?.addEventListener('click', event => {
+  if (event.target === interviewCalendarDialog) interviewCalendarDialog.close();
+});
+
+const interviewFiltersDialog = $('#interview-filters-dialog');
+$('#open-interview-filters')?.addEventListener('click', () => openFilterDialog(interviewFiltersDialog));
+$('#close-interview-filters')?.addEventListener('click', () => interviewFiltersDialog?.close());
+interviewFiltersDialog?.addEventListener('click', event => {
+  if (event.target === interviewFiltersDialog) interviewFiltersDialog.close();
+});

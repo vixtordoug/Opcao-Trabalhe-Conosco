@@ -73,7 +73,8 @@
       <div class="section-title">
         <button id="new-vacancy" type="button">+ Nova vaga</button>
       </div>
-      <form id="vacancy-form" class="panel form-grid" hidden>
+      <dialog id="vacancy-dialog" class="vacancy-dialog" aria-labelledby="vacancy-form-title">
+      <form id="vacancy-form" class="panel form-grid">
         <div class="form-heading">
           <h3 id="vacancy-form-title">Cadastrar nova vaga</h3>
           <p>O questionário será exibido automaticamente no formulário público.</p>
@@ -130,6 +131,7 @@
             value="publicar">Publicar vaga</button><button type="button" id="cancel-vacancy"
             class="button-secondary">Cancelar</button></div>
       </form>
+      </dialog>
       <div id="vacancies-list" class="vacancies-list"></div>
     </section>
 
@@ -147,8 +149,16 @@
           filtros</button>
       </div>
 
-      <button type="button" aria-expanded="false" aria-controls="filters-form" id="button-filters-form" class="button-download">Filtros  <img src="/assets/icons/circulo-seta.png" alt=""></button>
-      <form id="filters-form" hidden class="filters-card compact-filters">
+      <button type="button" id="open-candidate-filters" class="button-download">Filtros</button>
+      <dialog id="candidate-filters-dialog" class="filter-dialog" aria-labelledby="candidate-filters-title">
+      <div class="dialog-heading">
+        <div>
+          <h2 id="candidate-filters-title">Filtros de candidaturas</h2>
+          <p>Refine a lista por dados da candidatura.</p>
+        </div>
+        <button type="button" id="close-candidate-filters" class="button-secondary" aria-label="Fechar filtros">Fechar</button>
+      </div>
+      <form id="filters-form" class="filters-card compact-filters">
         <div class="filter-field"><label for="filter-name">Nome</label><input id="filter-name" name="nome" type="search"
             maxlength="150"></div>
         <div class="filter-field"><label for="filter-email">E-mail</label><input id="filter-email" name="email"
@@ -210,6 +220,7 @@
           <div class="filter-actions"><button type="submit">Filtrar</button><button id="clear-filters"
               class="button-secondary" type="reset">Limpar</button></div>
       </form>
+      </dialog>
       <div class="results-heading">
         <h3>Resultados</h3>
         <p id="results-count" aria-live="polite"></p>
@@ -225,11 +236,14 @@
     <section class="admin-section" id="section-entrevistas" hidden>
       <div class="section-title">
         <button id="refresh-interviews" class="button-secondary" type="button">Atualizar entrevistas</button>
+        <button id="open-interview-calendar" type="button" class="button-download">Calendário</button>
+        <button id="open-interview-filters" type="button" class="button-download">Filtros</button>
       </div>
+      <dialog id="interview-calendar-dialog" class="filter-dialog interview-dialog" aria-labelledby="interview-calendar-dialog-title">
       <section class="panel calendar-panel interview-calendar-panel">
         <div class="calendar-heading">
           <div>
-            <h3>Calendário de entrevistas</h3>
+            <h3 id="interview-calendar-dialog-title">Calendário de entrevistas</h3>
             <p>Selecione um dia para visualizar somente as entrevistas daquela data.</p>
           </div>
           <div class="calendar-controls"><button class="button-secondary" id="interviews-calendar-prev" type="button"
@@ -241,8 +255,11 @@
         <p class="calendar-selection" id="interviews-calendar-selection" aria-live="polite">Todas as datas.</p>
         <button id="clear-interview-date" class="button-secondary" type="button">Limpar seleção de dia</button>
       </section>
+      <div class="dialog-actions"><button id="close-interview-calendar" type="button" class="button-secondary">Fechar</button></div>
+      </dialog>
+      <dialog id="interview-filters-dialog" class="filter-dialog interview-dialog" aria-labelledby="interview-filters-dialog-title">
       <section class="panel interview-filters-panel">
-        <h3>Filtros das entrevistas</h3>
+        <h3 id="interview-filters-dialog-title">Filtros das entrevistas</h3>
         <form id="interview-filters" class="interview-filters">
           <label>Nome do candidato<input id="interview-filter-name" name="nome" type="search"
               placeholder="Buscar candidato"></label>
@@ -261,6 +278,8 @@
               class="button-secondary" type="reset">Limpar filtros</button></div>
         </form>
       </section>
+      <div class="dialog-actions"><button id="close-interview-filters" type="button" class="button-secondary">Fechar</button></div>
+      </dialog>
       <div class="results-heading">
         <h3>Lista de entrevistas</h3>
         <p id="interviews-results-count" aria-live="polite"></p>
@@ -324,6 +343,34 @@
       </section>
     </section>
   </main>
+  <dialog id="rejection-dialog" class="rejection-dialog" aria-labelledby="rejection-dialog-title">
+    <div class="rejection-dialog-header">
+      <div>
+        <h2 id="rejection-dialog-title">Motivo da rejeição</h2>
+        <p id="rejection-dialog-candidate"></p>
+      </div>
+      <button type="button" id="rejection-dialog-close" class="button-secondary" aria-label="Cancelar rejeição">Cancelar</button>
+    </div>
+    <form id="rejection-form">
+      <label for="rejection-reason">Descreva o motivo</label>
+      <textarea id="rejection-reason" name="motivo" rows="5" maxlength="2000" minlength="3" required
+        placeholder="Informe o motivo da rejeição"></textarea>
+      <div class="rejection-dialog-actions">
+        <button type="button" id="rejection-dialog-cancel" class="button-secondary">Cancelar</button>
+        <button type="submit" class="button-download">Confirmar rejeição</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="answers-dialog" class="answers-dialog" aria-labelledby="answers-dialog-title">
+    <div class="answers-dialog-header">
+      <div>
+        <h2 id="answers-dialog-title">Respostas do questionário</h2>
+        <p id="answers-dialog-candidate"></p>
+      </div>
+      <button type="button" id="answers-dialog-close" class="button-secondary" aria-label="Fechar respostas">Fechar</button>
+    </div>
+    <div id="answers-dialog-content" class="answers-dialog-content"></div>
+  </dialog>
   <script src="/js/admin-candidaturas.js"></script>
   <script src="/js/feedback.js" defer></script>
 </body>

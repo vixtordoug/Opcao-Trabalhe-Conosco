@@ -389,6 +389,12 @@
   color: #8d2630
 }
 
+.status-badge.rejeitada {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere
+}
+
 .status-badge.rascunho,
 .status-badge.nao_avaliada {
   background: #f3f0e8;
@@ -431,6 +437,214 @@
 
 .compact-filters {
   margin: 25px 0 25px
+}
+
+.rejection-dialog {
+  width: min(560px, calc(100vw - 32px));
+  margin: auto;
+  padding: 22px;
+  border: 1px solid #e9e5df;
+  border-radius: 16px;
+  background: #fff;
+  color: #202124;
+  box-shadow: 0 24px 70px rgba(35, 30, 25, .24)
+}
+
+.rejection-dialog::backdrop {
+  background: rgba(32, 33, 36, .42);
+  backdrop-filter: blur(5px)
+}
+
+.rejection-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px
+}
+
+.rejection-dialog-header h2,
+.rejection-dialog-header p {
+  margin: 0
+}
+
+.rejection-dialog-header p {
+  margin-top: 5px;
+  color: #70747c
+}
+
+.rejection-dialog form {
+  display: grid;
+  gap: 8px
+}
+
+.rejection-dialog textarea {
+  width: 100%;
+  resize: vertical
+}
+
+.rejection-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px
+}
+
+.vacancy-dialog {
+  width: min(980px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #e9e5df;
+  border-radius: 16px;
+  background: transparent;
+  color: #202124;
+  box-shadow: 0 24px 70px rgba(35, 30, 25, .24);
+  overflow: hidden
+}
+
+.vacancy-dialog::backdrop {
+  background: rgba(32, 33, 36, .42);
+  backdrop-filter: blur(5px)
+}
+
+.vacancy-dialog .form-grid {
+  max-height: calc(100vh - 48px);
+  margin: 0;
+  overflow-y: auto
+}
+
+.filter-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  margin: auto;
+  padding: 22px;
+  border: 1px solid #e9e5df;
+  border-radius: 16px;
+  background: #fff;
+  color: #202124;
+  box-shadow: 0 24px 70px rgba(35, 30, 25, .24);
+  overflow-y: auto
+}
+
+.filter-dialog::backdrop {
+  background: rgba(32, 33, 36, .42);
+  backdrop-filter: blur(5px)
+}
+
+.dialog-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px
+}
+
+.dialog-heading h2,
+.dialog-heading p {
+  margin: 0
+}
+
+.dialog-heading p {
+  margin-top: 5px;
+  color: #70747c
+}
+
+.filter-dialog .filters-card {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0
+}
+
+.interview-dialog {
+  width: min(820px, calc(100vw - 32px))
+}
+
+.interview-dialog .calendar-panel,
+.interview-dialog .interview-filters-panel {
+  margin: 0;
+  border: 0
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px
+}
+
+.answers-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #e9e5df;
+  border-radius: 16px;
+  background: #fff;
+  color: #202124;
+  box-shadow: 0 24px 70px rgba(35, 30, 25, .24);
+  overflow: hidden
+}
+
+.answers-dialog::backdrop {
+  background: rgba(32, 33, 36, .42);
+  backdrop-filter: blur(5px)
+}
+
+.answers-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+  border-bottom: 1px solid #eee9e4
+}
+
+.answers-dialog-header h2 {
+  margin: 0;
+  font-size: 1.25rem
+}
+
+.answers-dialog-header p {
+  margin: 5px 0 0;
+  color: #70747c;
+  font-size: .9rem
+}
+
+.answers-dialog-content {
+  max-height: calc(100vh - 170px);
+  padding: 22px;
+  overflow-y: auto
+}
+
+.answer-item {
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid #eee9e4;
+  border-radius: 12px;
+  background: #fff
+}
+
+.answer-item:last-child {
+  margin-bottom: 0
+}
+
+.answer-item h3 {
+  margin: 0 0 12px;
+  font-size: 1rem
+}
+
+.answer-item p {
+  margin: 7px 0 0
+}
+
+.answer-item strong {
+  color: #7b1024
+}
+
+.answers-empty {
+  margin: 0;
+  color: #70747c
 }
 
 .results-heading {

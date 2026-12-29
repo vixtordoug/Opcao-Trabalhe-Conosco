@@ -170,6 +170,9 @@ function createDatabase() {
     if (!applicationColumns.some((column) => column.name === "respostas_questionario")) {
         database.exec("ALTER TABLE candidaturas ADD COLUMN respostas_questionario TEXT NOT NULL DEFAULT '{}'");
     }
+    if (!applicationColumns.some((column) => column.name === "motivo_rejeicao")) {
+        database.exec("ALTER TABLE candidaturas ADD COLUMN motivo_rejeicao TEXT NOT NULL DEFAULT ''");
+    }
     return database;
 }
 
@@ -626,10 +629,10 @@ async function startServer() {
         if (!Number.isSafeInteger(id) || id < 1) { response.status(400).json({ error: "Vagas Inválida." }); return; }
         const target = database.prepare("SELECT id, status FROM vagas WHERE id=?").get(id);
         if (!target) { response.status(404).json({ error: "Vaga não encontrada. " }); return; }
-        if (target.status !== "rascunho" ) { response.status(409).json({ error: "Vaga não pode ser excluída. "}); return; }
-        if (database.prepare("SELECT COUNT(*) AS total FROM candidaturas WHERE vaga_id=?").get(id).total > 0) {response.status(409).json({ error: "Vaga não pode ser excluída, pois contêm candidaturas. "}); return; }
+        if (target.status !== "rascunho") { response.status(409).json({ error: "Vaga não pode ser excluída. " }); return; }
+        if (database.prepare("SELECT COUNT(*) AS total FROM candidaturas WHERE vaga_id=?").get(id).total > 0) { response.status(409).json({ error: "Vaga não pode ser excluída, pois contêm candidaturas. " }); return; }
         database.prepare("DELETE FROM vagas WHERE id=?").run(id);
-        response.json({ message: "Vaga Excluída. "});
+        response.json({ message: "Vaga Excluída. " });
     });
 
     app.post("/api/admin/usuarios", requireAdmin, express.json({ limit: "10kb" }), async (request, response) => {
@@ -773,7 +776,7 @@ async function startServer() {
                 END AS cpf,
                 email, telefone, cidade_residencia,
                 unidade_preferencia, setor_preferencia, resumo_profissional,
-                arquivo_curriculo, criada_em, vaga_id, status, respostas_questionario,
+                arquivo_curriculo, criada_em, vaga_id, status, respostas_questionario, motivo_rejeicao,
                 (SELECT cargo FROM vagas WHERE vagas.id=candidaturas.vaga_id) AS vaga_cargo,
                 (SELECT questionario FROM vagas WHERE vagas.id=candidaturas.vaga_id) AS vaga_questionario,
                 (SELECT id FROM entrevistas e WHERE e.candidatura_id=candidaturas.id
@@ -815,13 +818,13 @@ async function startServer() {
             "SELECT arquivo_curriculo FROM candidaturas WHERE id = ?",
         ).get(id);
         if (!record) {
-            response.status(404).json({ error: "Candidatura não encontrada. "});
+            response.status(404).json({ error: "Candidatura não encontrada. " });
             return;
         }
 
         const filename = path.basename(record.arquivo_curriculo);
         if (filename !== record.arquivo_curriculo || !/^[\da-f-]+\.(pdf|doc|docx)$/i.test(filename)) {
-            response.status(500).json({ error: "O arquivo do currículo não está disponível. "});
+            response.status(500).json({ error: "O arquivo do currículo não está disponível. " });
             return;
         }
 
@@ -926,22 +929,46 @@ async function startServer() {
         response.status(201).json({ id: Number(result.lastInsertRowid), message: "Vaga cadastrada." });
     });
 
-app.put("/api/admin/vagas/:id", requireAdmin, (request, response) => {
-    const id = Number(request.params.id)
-    if (!Number.isSafeInteger(id) || id < 1) {
-        response.status(400).json({ error: "Vaga não existe. "}); return; 
-    }
-    const target = database.prepare("SELECT id, status FROM vagas WHERE id=?").get(id);
-    if (!target) {
-        response.status(404).json({ error: "Vaga inválida. "});
-        return;
-    }
-    if (target.status !== "rascunho") {
-        response.status(409).json({ error: "Vaga não pode ser alterada. "});
-        return;
-    }
-    
-})
+    app.put("/api/admin/vagas/:id", requireAdmin, express.json({ limit: "100kb" }), (request, response) => {
+        const b = request.body || {};
+        const descricao = getTextField(b, "descricao", 5000);
+        const cargo = getTextField(b, "cargo", 150);
+        const unidade = getTextField(b, "unidade", 40);
+        const setor = getTextField(b, "setor", 50);
+        const inicio = getTextField(b, "inicio_inscricoes", 10);
+        const fim = getTextField(b, "fim_inscricoes", 10);
+        const questionario = Array.isArray(b.questionario) ? b.questionario : [];
+        if (!descricao || !cargo || !ALLOWED_UNITS.has(unidade) || !ALLOWED_SECTORS.has(setor)
+            || !isCalendarDate(inicio) || !isCalendarDate(fim) || fim < inicio || questionario.length > 30
+            || questionario.some(q => !q || typeof q.pergunta !== "string" || !q.pergunta.trim() || q.pergunta.length > 500
+                || (q.tipo && !["discursiva", "multipla_escolha", "multipla_escolha_unica", "multipla_escolha_varias"].includes(q.tipo))
+                || (q.obrigatoria !== undefined && typeof q.obrigatoria !== "boolean")
+                || (!["discursiva"].includes(q.tipo || "discursiva")
+                    && (!Array.isArray(q.opcoes) || q.opcoes.length < 2 || q.opcoes.length > 20
+                        || q.opcoes.some(option => typeof option !== "string" || !option.trim() || option.length > 200)
+                        || (q.respostas_corretas !== undefined && (!Array.isArray(q.respostas_corretas)
+                            || q.respostas_corretas.some(answer => typeof answer !== "string" || !q.opcoes.includes(answer))))
+                        || ((q.tipo === "multipla_escolha_unica" || q.tipo === "multipla_escolha") && (q.respostas_corretas || []).length > 1))))) {
+            response.status(400).json({ error: "Confira os dados da vaga, as datas e as perguntas do questionário." }); return;
+        }
+        const id = Number(request.params.id)
+        if (!Number.isSafeInteger(id) || id < 1) {
+            response.status(400).json({ error: "Vaga não existe. " }); return;
+        }
+        const target = database.prepare("SELECT id, status FROM vagas WHERE id=?").get(id);
+        if (!target) {
+            response.status(404).json({ error: "Vaga inválida. " });
+            return;
+        }
+        if (target.status !== "rascunho") {
+            response.status(409).json({ error: "Vaga não pode ser alterada. " });
+            return;
+        }
+        const status = b.publicar ? "publicada" : "rascunho";
+        database.prepare("UPDATE vagas SET descricao=?, cargo=?, unidade=?, setor=?, inicio_inscricoes=?, fim_inscricoes=?, questionario=?, status=? WHERE id=?")
+            .run(descricao, cargo, unidade, setor, inicio, fim, JSON.stringify(questionario), status, id);
+        response.json({ message: "Vaga atualizada." });
+    })
 
     app.patch("/api/admin/vagas/:id/status", requireAdmin, express.json({ limit: "5kb" }), (request, response) => {
         const id = Number(request.params.id), status = request.body?.status;
@@ -1003,9 +1030,27 @@ app.put("/api/admin/vagas/:id", requireAdmin, (request, response) => {
 
     app.patch("/api/admin/candidaturas/:id/status", requireAdmin, express.json({ limit: "5kb" }), (request, response) => {
         const status = request.body?.status, id = Number(request.params.id);
+        const motivo = typeof request.body?.motivo === "string" ? request.body.motivo.trim() : "";
         if (!Number.isSafeInteger(id) || !["nao_avaliada", "aprovada", "rejeitada", "banco_talentos"].includes(status)) { response.status(400).json({ error: "Status inválido." }); return; }
-        const result = database.prepare("UPDATE candidaturas SET status=? WHERE id=?").run(status, id);
+        if (status === "rejeitada" && (motivo.length < 3 || motivo.length > 2000)) { response.status(400).json({ error: "Informe o motivo da rejeição (de 3 a 2.000 caracteres)." }); return; }
+        const current = database.prepare("SELECT nome,status,motivo_rejeicao FROM candidaturas WHERE id=?").get(id);
+        if (!current) { response.status(404).json({ error: "Candidatura não encontrada." }); return; }
+        const result = status === "rejeitada"
+            ? database.prepare("UPDATE candidaturas SET status=?, motivo_rejeicao=? WHERE id=?").run(status, motivo, id)
+            : database.prepare("UPDATE candidaturas SET status=?, motivo_rejeicao='' WHERE id=?").run(status, id);
         if (!result.changes) { response.status(404).json({ error: "Candidatura não encontrada." }); return; }
+        if (current.status !== status) {
+            const statusLabels = {
+                nao_avaliada: "Não avaliada",
+                aprovada: "Aprovada",
+                rejeitada: "Rejeitada",
+                banco_talentos: "Banco de talentos",
+            };
+            const description = status === "rejeitada"
+                ? `Candidatura #${id} (${current.nome}) alterada de "${statusLabels[current.status] || current.status}" para "Rejeitada". Motivo: ${motivo}`
+                : `Candidatura #${id} (${current.nome}) alterada de "${statusLabels[current.status] || current.status}" para "${statusLabels[status]}".`;
+            registerAdminLog(database, request.adminSession, "Alteração", "Candidatura", id, description);
+        }
         response.json({ message: "Avaliação atualizada." });
     });
 
