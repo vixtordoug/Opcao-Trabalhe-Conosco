@@ -618,7 +618,7 @@ function showChecklistEditor(checklist = null) {
   form.elements.titulo.focus();
 }
 
-function addChecklistItem(description = '') {
+function addChecklistItem(description = '', root = $('#checklist-items')) {
   const row = document.createElement('div');
   row.className = 'checklist-item-row';
 
@@ -644,7 +644,7 @@ function addChecklistItem(description = '') {
   });
 
   row.append(checkbox, input, remove);
-  $('#checklist-items').append(row);
+  root.append(row);
 }
 
 async function loadChecklistTemplates() {
@@ -945,6 +945,22 @@ function refreshQuestionNumbers(root = document) {
   });
 }
 
+function collectInterviewQuestions(root) {
+  return $$('.question-editor', root).map(row => {
+    const type = $('.question-type', row).value;
+    const options = $$('.question-option-item', row);
+    const correct = options.filter(item => $('.question-correct-answer', item).checked)
+      .map(item => $('.question-option-text', item).textContent);
+    return {
+      pergunta: $('input[type=text]', row).value.trim(),
+      tipo: type,
+      opcoes: type === 'discursiva' ? [] : options.map(item => $('.question-option-text', item).textContent),
+      respostas_corretas: correct,
+      obrigatoria: $('.question-required input', row).checked,
+    };
+  });
+}
+
 $('#add-question').addEventListener('click', () => addQuestion());
 
 // Mantém o formulário de vaga recolhido e limpa os dados quando for descartado.
@@ -983,19 +999,7 @@ $('#vacancy-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const fd = new FormData(form);
-  const questions = $$('.question-editor').map(row => {
-    const type = $('.question-type', row).value;
-    const options = $$('.question-option-item', row);
-    const correct = options.filter(item => $('.question-correct-answer', item).checked)
-      .map(item => $('.question-option-text', item).textContent);
-    return {
-      pergunta: $('input[type=text]', row).value.trim(),
-      tipo: type,
-      opcoes: type === 'discursiva' ? [] : options.map(item => $('.question-option-text', item).textContent),
-      respostas_corretas: correct,
-      obrigatoria: $('.question-required input', row).checked
-    };
-  });
+  const questions = collectInterviewQuestions($('#question-list'));
   const invalidChoice = questions.some(question => question.tipo !== 'discursiva' && question.opcoes.length < 2);
   if (invalidChoice) { message('Cada pergunta de múltipla escolha precisa ter pelo menos duas alternativas.', true); return; }
   const submitter = event.submitter;
@@ -1152,9 +1156,11 @@ async function loadInterviewModelOptions(selectedChecklistIds = [], selectedQues
       questionRoot.append(label);
     });
     if (!questionarios.length) questionRoot.textContent = 'Nenhum questionário cadastrado.';
+    return true;
   } catch (error) {
     checklistRoot.textContent = error.message;
     questionRoot.textContent = error.message;
+    return false;
   }
 }
 
@@ -1616,19 +1622,7 @@ $('#interview-question-form')?.addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const titulo = form.elements.titulo.value.trim();
-  const perguntas = $$('.question-editor', $('#interview-question-list')).map(row => {
-    const type = $('.question-type', row).value;
-    const options = $$('.question-option-item', row);
-    const correct = options.filter(item => $('.question-correct-answer', item).checked)
-      .map(item => $('.question-option-text', item).textContent);
-    return {
-      pergunta: $('input[type=text]', row).value.trim(),
-      tipo: type,
-      opcoes: type === 'discursiva' ? [] : options.map(item => $('.question-option-text', item).textContent),
-      respostas_corretas: correct,
-      obrigatoria: $('.question-required input', row).checked,
-    };
-  });
+  const perguntas = collectInterviewQuestions($('#interview-question-list'));
 
   if (!titulo) {
     message('Informe o título do questionário.', true);
@@ -1660,5 +1654,123 @@ $('#interview-question-form')?.addEventListener('submit', async event => {
     await loadInterviewQuestionTemplates();
   } catch (error) {
     message(error.message, true);
+  }
+});
+
+const vacancyChecklistDialog = $('#vacancy-checklist-dialog');
+const vacancyQuestionnaireDialog = $('#vacancy-questionnaire-dialog');
+
+$('#create-vacancy-checklist')?.addEventListener('click', () => {
+  const form = $('#vacancy-checklist-form');
+  form.reset();
+  const items = $('#vacancy-checklist-items');
+  items.replaceChildren();
+  addChecklistItem('', items);
+  openFilterDialog(vacancyChecklistDialog);
+});
+$('#add-vacancy-checklist-item')?.addEventListener('click', () => {
+  addChecklistItem('', $('#vacancy-checklist-items'));
+});
+$('#cancel-vacancy-checklist')?.addEventListener('click', () => vacancyChecklistDialog?.close());
+vacancyChecklistDialog?.addEventListener('click', event => {
+  if (event.target === vacancyChecklistDialog) vacancyChecklistDialog.close();
+});
+$('#vacancy-checklist-form')?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const titulo = form.elements.titulo.value.trim();
+  const itens = $$('.checklist-item-description', $('#vacancy-checklist-items'))
+    .map(input => ({ descricao: input.value.trim() }))
+    .filter(item => item.descricao);
+  if (!itens.length) {
+    message('Adicione ao menos um item ao checklist.', true);
+    addChecklistItem('', $('#vacancy-checklist-items'));
+    return;
+  }
+
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const result = await json('/api/admin/checklists', {
+      method: 'POST',
+      body: JSON.stringify({ titulo, itens }),
+    });
+    const selectedChecklistIds = $$('input[name="vacancy_checklist_template"]:checked')
+      .map(input => Number(input.value));
+    selectedChecklistIds.push(result.id);
+    const optionsLoaded = await loadInterviewModelOptions(
+      selectedChecklistIds,
+      $$('input[name="vacancy_interview_question_template"]:checked').map(input => Number(input.value)),
+    );
+    vacancyChecklistDialog.close();
+    message(optionsLoaded
+      ? 'Checklist cadastrado e selecionado para esta vaga.'
+      : 'Checklist cadastrado, mas não foi possível atualizar a seleção da vaga.',
+      !optionsLoaded);
+  } catch (error) {
+    message(error.message, true);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+
+$('#create-vacancy-questionnaire')?.addEventListener('click', () => {
+  const form = $('#vacancy-questionnaire-form');
+  form.reset();
+  const questions = $('#vacancy-questionnaire-questions');
+  questions.replaceChildren();
+  addQuestion({}, questions);
+  openFilterDialog(vacancyQuestionnaireDialog);
+});
+$('#add-vacancy-questionnaire-question')?.addEventListener('click', () => {
+  addQuestion({}, $('#vacancy-questionnaire-questions'));
+});
+$('#cancel-vacancy-questionnaire')?.addEventListener('click', () => vacancyQuestionnaireDialog?.close());
+vacancyQuestionnaireDialog?.addEventListener('click', event => {
+  if (event.target === vacancyQuestionnaireDialog) vacancyQuestionnaireDialog.close();
+});
+$('#vacancy-questionnaire-form')?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const titulo = form.elements.titulo.value.trim();
+  const perguntas = collectInterviewQuestions($('#vacancy-questionnaire-questions'));
+  if (!perguntas.length || perguntas.some(question => !question.pergunta)) {
+    message('Adicione ao menos uma pergunta válida.', true);
+    if (!perguntas.length) addQuestion({}, $('#vacancy-questionnaire-questions'));
+    return;
+  }
+  if (perguntas.length > 30) {
+    message('O questionário pode ter no máximo 30 perguntas.', true);
+    return;
+  }
+  if (perguntas.some(question => question.tipo !== 'discursiva' && question.opcoes.length < 2)) {
+    message('Cada pergunta de múltipla escolha precisa ter pelo menos duas alternativas.', true);
+    return;
+  }
+
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const result = await json('/api/admin/questionarios-entrevista', {
+      method: 'POST',
+      body: JSON.stringify({ titulo, perguntas }),
+    });
+    const selectedQuestionIds = $$('input[name="vacancy_interview_question_template"]:checked')
+      .map(input => Number(input.value));
+    selectedQuestionIds.push(result.id);
+    const optionsLoaded = await loadInterviewModelOptions(
+      $$('input[name="vacancy_checklist_template"]:checked').map(input => Number(input.value)),
+      selectedQuestionIds,
+    );
+    vacancyQuestionnaireDialog.close();
+    message(optionsLoaded
+      ? 'Questionário cadastrado e selecionado para esta vaga.'
+      : 'Questionário cadastrado, mas não foi possível atualizar a seleção da vaga.',
+      !optionsLoaded);
+  } catch (error) {
+    message(error.message, true);
+  } finally {
+    submit.disabled = false;
   }
 });

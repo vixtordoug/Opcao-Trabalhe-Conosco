@@ -752,6 +752,10 @@
   margin: 0
 }
 
+.manager-heading h2 {
+  margin: 0
+}
+
 .interview-management-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -810,6 +814,10 @@
   padding: 14px;
   border: 1px solid #eee9e4;
   border-radius: 12px
+}
+
+.interview-model-grid fieldset>button {
+  justify-self: start
 }
 
 .interview-model-grid label {

@@ -132,10 +132,12 @@
             <fieldset>
               <legend>Checklists</legend>
               <div id="vacancy-checklist-selection"></div>
+              <button type="button" class="button-secondary" id="create-vacancy-checklist">+ Criar checklist</button>
             </fieldset>
             <fieldset>
               <legend>Questionários</legend>
               <div id="vacancy-question-template-selection"></div>
+              <button type="button" class="button-secondary" id="create-vacancy-questionnaire">+ Criar questionário</button>
             </fieldset>
           </div>
         </div>
@@ -144,6 +146,44 @@
             value="publicar">Publicar vaga</button><button type="button" id="cancel-vacancy"
             class="button-secondary">Cancelar</button></div>
       </form>
+      </dialog>
+      <dialog id="vacancy-checklist-dialog" class="filter-dialog" aria-labelledby="vacancy-checklist-title">
+        <form id="vacancy-checklist-form" class="checklist-form">
+          <div class="manager-heading">
+            <h2 id="vacancy-checklist-title">Novo checklist</h2>
+            <button type="button" class="button-secondary" id="cancel-vacancy-checklist">Cancelar</button>
+          </div>
+          <label>Título do checklist
+            <input name="titulo" maxlength="150" required placeholder="Ex.: Checklist de entrevista administrativa">
+          </label>
+          <div class="checklist-items-heading">
+            <strong>Itens do checklist</strong>
+            <button type="button" class="button-secondary" id="add-vacancy-checklist-item">+ Adicionar item</button>
+          </div>
+          <div id="vacancy-checklist-items" class="checklist-items"></div>
+          <div class="dialog-actions">
+            <button type="submit" class="button-download">Salvar checklist e selecionar</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="vacancy-questionnaire-dialog" class="filter-dialog" aria-labelledby="vacancy-questionnaire-title">
+        <form id="vacancy-questionnaire-form" class="checklist-form">
+          <div class="manager-heading">
+            <h2 id="vacancy-questionnaire-title">Novo questionário</h2>
+            <button type="button" class="button-secondary" id="cancel-vacancy-questionnaire">Cancelar</button>
+          </div>
+          <label>Título do questionário
+            <input name="titulo" maxlength="150" required placeholder="Ex.: Avaliação comportamental">
+          </label>
+          <div class="checklist-items-heading">
+            <strong>Perguntas</strong>
+            <button type="button" class="button-secondary" id="add-vacancy-questionnaire-question">+ Adicionar pergunta</button>
+          </div>
+          <div id="vacancy-questionnaire-questions" class="interview-question-list"></div>
+          <div class="dialog-actions">
+            <button type="submit" class="button-download">Salvar questionário e selecionar</button>
+          </div>
+        </form>
       </dialog>
       <div id="vacancies-list" class="vacancies-list"></div>
     </section>
